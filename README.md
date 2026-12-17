@@ -27,7 +27,7 @@ Explore the running **Project ELYON** laboratory directly in your browser:
 
 | Environment | URL |
 | :--- | :--- |
-| **Published Live App** | [https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app](https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app) |
+| **Published Live App** | [ELYON AI LIVE URL](https://itselyon.ai.studio/) |
 
 ---
 
