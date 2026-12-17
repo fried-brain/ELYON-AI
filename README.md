@@ -11,7 +11,7 @@
 
 <br />
 
-**[Launch Live Laboratory ↗](https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app)** &nbsp;·&nbsp; [System Architecture](#system-architecture) &nbsp;·&nbsp; [Developmental Stages](#developmental-life-cycle-stages-0--5) &nbsp;·&nbsp; [Memory Architecture](#6-layer-persistent-memory-architecture) &nbsp;·&nbsp; [API Reference](#backend-rest-api-reference)
+**[Launch Live Studio ↗](https://itselyon.ai.studio/)** &nbsp;·&nbsp; [System Architecture](#system-architecture) &nbsp;·&nbsp; [Developmental Stages](#developmental-life-cycle-stages-0--5) &nbsp;·&nbsp; [Memory Architecture](#6-layer-persistent-memory-architecture) &nbsp;·&nbsp; [API Reference](#backend-rest-api-reference)
 
 <br />
 
