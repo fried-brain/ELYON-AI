@@ -11,6 +11,7 @@ import {
   History,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   MessageSquare,
   Network,
   Play,
@@ -25,6 +26,7 @@ import type { SystemSnapshot } from '../core/types';
 
 export type LabViewId =
   | 'dashboard'
+  | 'chat'
   | 'consciousness'
   | 'learning'
   | 'graph'
@@ -49,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     heading: 'Overview',
     items: [
       { id: 'dashboard', label: 'Laboratory Dashboard', icon: LayoutDashboard },
+      { id: 'chat', label: 'Chat with ELYON', icon: MessageCircle },
       { id: 'consciousness', label: 'Consciousness Interface', icon: MessageSquare },
     ],
   },

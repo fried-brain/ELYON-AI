@@ -3,6 +3,7 @@ import {
   type AgentMessage,
   type AgentRun,
   type ChatMessage,
+  type ChatSession,
   type EpistemicStatus,
   type EvaluationRun,
   type ExperimentRecord,
@@ -25,6 +26,18 @@ import {
   generateCuriosityQuestions,
 } from '../src/core/developmental';
 import { runSafeExperiment, type ExperimentInput } from '../src/core/experiments';
+import {
+  isValidResearchTopic,
+  normalizeConceptKey,
+  pickNextAutonomousTopic,
+} from '../src/core/researchHelpers';
+import {
+  SLASH_COMMANDS,
+  deriveSessionTitle,
+  detectConversationalIntent,
+  extractFactualQueryTopic,
+  parseSlashCommand,
+} from '../src/core/chatRouter';
 import { ElyonDatabase, newId } from './db';
 import { executePublicResearch } from './research';
 import { evaluateSkillTestSuite, runSkillInSandbox } from './sandbox';
@@ -197,15 +210,41 @@ export class ElyonEngine {
   }
 
   /**
-   * Consciousness Interface conversation handler.
-   * Strictly grounded in ELYON's acquired SQLite knowledge, never hallucinates facts,
-   * transparently exposes epistemic status, sources, provenance, and executes explicit learning commands.
+   * Conversational engine for both the dedicated Chat with ELYON view, Quick-Chat Drawer,
+   * and Consciousness Interface. Grounded strictly in SQLite memory + zero-API-key public research.
    */
-  public async handleConversation(userText: string): Promise<{ userMessage: ChatMessage; reply: ChatMessage }> {
+  public async handleConversation(
+    userText: string,
+    options?: { sessionId?: string; autoResearch?: boolean }
+  ): Promise<{ session: ChatSession; userMessage: ChatMessage; reply: ChatMessage }> {
     const input = userText.trim();
     if (!input) throw new Error('Message cannot be empty.');
 
+    let session =
+      (options?.sessionId ? this.db.getChatSession(options.sessionId) : null) ??
+      this.db.ensureDefaultChatSession();
+
+    const effectiveAutoResearch =
+      typeof options?.autoResearch === 'boolean' ? options.autoResearch : session.autoResearch;
+
+    if (typeof options?.autoResearch === 'boolean' && options.autoResearch !== session.autoResearch) {
+      session = this.db.updateChatSession(session.id, { autoResearch: options.autoResearch }) ?? session;
+    }
+
+    // Auto-title fresh "New Chat" threads from the user's first prompt
+    if (session.title === 'New Chat' && session.messageCount === 0) {
+      session = this.db.updateChatSession(session.id, { title: deriveSessionTitle(input) }) ?? session;
+    }
+
+    const parsedSlash = parseSlashCommand(input);
+    const commandLabel = parsedSlash
+      ? parsedSlash.name === 'unknown'
+        ? parsedSlash.rawCommand
+        : `/${parsedSlash.name}`
+      : null;
+
     const userMessage = this.db.addChatMessage({
+      sessionId: session.id,
       role: 'creator',
       content: input,
       epistemicStatus: 'KNOWN',
@@ -213,111 +252,131 @@ export class ElyonEngine {
       sources: [{ title: 'Creator Aman Verma', url: null, status: 'KNOWN' }],
       reasoningTrace: [],
       suggestedDirections: [],
+      commandUsed: commandLabel,
     });
 
-    const lower = input.toLowerCase();
-    const reasoningTrace: string[] = [];
+    const finalizeReply = (
+      payload: Omit<ChatMessage, 'id' | 'createdAt' | 'sessionId' | 'role'>,
+      nextLastTopic?: string | null
+    ): { session: ChatSession; userMessage: ChatMessage; reply: ChatMessage } => {
+      if (nextLastTopic !== undefined) {
+        this.db.updateChatSession(session.id, { lastTopic: nextLastTopic });
+      }
+      const reply = this.db.addChatMessage({
+        sessionId: session.id,
+        role: 'elyon',
+        ...payload,
+      });
+      const updatedSession = this.db.getChatSession(session.id) ?? session;
+      return { session: updatedSession, userMessage, reply };
+    };
 
-    // 1. Explicit teaching pattern: "teach: Concept = explanation" or "remember that X is Y"
-    const teachMatch = input.match(/^(?:teach|learn)\s*:\s*([^=:\n]{2,60})\s*(?:=|:|-)\s*(.+)$/i);
-    if (teachMatch) {
-      const concept = teachMatch[1].trim();
-      const explanation = teachMatch[2].trim();
+    const runTeachFlow = (concept: string, explanation: string, usedCmd: string | null) => {
       const { record, edgesAdded } = this.ingestLocalKnowledge({
         concept,
         information: explanation,
         fromCreator: true,
       });
-      const reply = this.db.addChatMessage({
-        role: 'elyon',
-        content: `Recorded new knowledge about "${record.concept}" from Creator Aman Verma. I have classified this as LEARNED (confidence ${(record.confidence * 100).toFixed(0)}%) and formed ${edgesAdded} Knowledge Graph link(s). I will upgrade it to VERIFIED once corroborated by an independent public source.`,
-        epistemicStatus: 'LEARNED',
-        confidence: record.confidence,
-        sources: [{ title: 'Creator Aman Verma (Direct Teaching)', url: null, status: 'LEARNED' }],
-        reasoningTrace: [
-          `Parsed direct teaching instruction for concept "${record.concept}".`,
-          `Assigned domain: ${record.domain}.`,
-          `Added ${edgesAdded} graph edges and updated Vocabulary DB.`,
-        ],
-        suggestedDirections: [`Research "${record.concept}" to verify`, 'Inspect Knowledge Graph'],
-        createdTaskTopic: record.concept,
-      });
-      return { userMessage, reply };
-    }
+      return finalizeReply(
+        {
+          content: `Recorded new knowledge about "${record.concept}" from Creator Aman Verma.\n\nI have classified this as LEARNED (confidence ${(record.confidence * 100).toFixed(0)}%) under ${record.domain} and created ${edgesAdded} Knowledge Graph link(s). I will upgrade it to VERIFIED once corroborated by an independent public source.`,
+          epistemicStatus: 'LEARNED',
+          confidence: record.confidence,
+          sources: [{ title: 'Creator Aman Verma (Direct Teaching)', url: null, status: 'LEARNED' }],
+          reasoningTrace: [
+            `Parsed direct teaching instruction for concept "${record.concept}".`,
+            `Assigned domain: ${record.domain}.`,
+            `Added ${edgesAdded} graph edges and updated Vocabulary DB.`,
+          ],
+          suggestedDirections: [`/research ${record.concept}`, 'Tell me more about it'],
+          createdTaskTopic: record.concept,
+          commandUsed: usedCmd,
+        },
+        record.concept
+      );
+    };
 
-    // 2. Explicit research command: "research <topic>"
-    const researchMatch = input.match(/^(?:research|investigate|explore)\s+["']?(.+?)["']?$/i);
-    if (researchMatch) {
-      const topic = researchMatch[1].trim();
+    const runExplicitResearchFlow = async (topic: string, usedCmd: string | null) => {
+      const cleanTopic = topic.trim();
+      if (!cleanTopic) {
+        return finalizeReply({
+          content: 'Please provide a topic to research. Example: /research Photosynthesis',
+          epistemicStatus: 'KNOWN',
+          confidence: 1.0,
+          sources: [],
+          reasoningTrace: ['Parsed /research command with empty topic argument.'],
+          suggestedDirections: ['/research Photosynthesis', '/research Gravity', '/help'],
+          commandUsed: usedCmd,
+        });
+      }
+
       const queueItem = this.db.addResearchQueueItem({
-        topic,
+        topic: cleanTopic,
         targetUrl: null,
-        reason: `Requested directly by Creator Aman Verma in Consciousness Interface.`,
+        reason: `Requested directly by Creator Aman Verma in Chat.`,
         priority: 95,
       });
-      const res = await executePublicResearch(this.db, { topic, queueItemId: queueItem.id });
+      const res = await executePublicResearch(this.db, { topic: cleanTopic, queueItemId: queueItem.id });
       const topRec = res.recordsCreated[0];
 
       if (topRec) {
-        const reply = this.db.addChatMessage({
-          role: 'elyon',
-          content: `Completed public research on "${topRec.concept}".\n\nSummary (${topRec.epistemicStatus}): ${topRec.summary}\n\nAcquired from ${res.sourcesChecked.length} public source(s), added ${res.edgesAdded} Knowledge Graph relationship(s), learned ${res.vocabularyLearned} vocabulary term(s), and generated ${res.questionsGenerated} follow-up curiosity question(s).${
-            res.conflictsDetected.length > 0 ? `\n\nContradiction flagged: ${res.conflictsDetected.join(' ')}` : ''
-          }`,
-          epistemicStatus: topRec.epistemicStatus,
-          confidence: topRec.confidence,
-          sources: res.sourcesChecked
-            .filter((s) => s.status === 'SUCCESS')
-            .map((s) => ({ title: s.title, url: s.url, status: topRec.epistemicStatus })),
-          reasoningTrace: [
-            `Queued and executed zero-API-key public research for "${topic}".`,
-            `Verified ${res.sourcesChecked.filter((s) => s.status === 'SUCCESS').length}/${res.sourcesChecked.length} public sources.`,
-            `Epistemic classification: ${topRec.epistemicStatus} (${(topRec.confidence * 100).toFixed(0)}% confidence).`,
-          ],
-          suggestedDirections: topRec.relatedConcepts.slice(0, 3).map((c) => `Research "${c}"`),
-          createdTaskTopic: topRec.concept,
-        });
-        return { userMessage, reply };
+        const successSources = res.sourcesChecked.filter((s) => s.status === 'SUCCESS');
+        return finalizeReply(
+          {
+            content: `Completed public research on "${topRec.concept}".\n\nSummary (${topRec.epistemicStatus}): ${topRec.summary}\n\nChecked ${res.sourcesChecked.length} public source(s), added ${res.edgesAdded} Knowledge Graph link(s), learned ${res.vocabularyLearned} vocabulary term(s), and generated ${res.questionsGenerated} follow-up curiosity question(s).${
+              res.conflictsDetected.length > 0 ? `\n\nContradiction flagged: ${res.conflictsDetected.join(' ')}` : ''
+            }`,
+            epistemicStatus: topRec.epistemicStatus,
+            confidence: topRec.confidence,
+            sources: successSources.map((s) => ({ title: s.title, url: s.url, status: topRec.epistemicStatus })),
+            reasoningTrace: [
+              `Queued and executed zero-API-key public research for "${cleanTopic}".`,
+              `Verified ${successSources.length}/${res.sourcesChecked.length} public sources.`,
+              `Epistemic classification: ${topRec.epistemicStatus} (${(topRec.confidence * 100).toFixed(0)}% confidence).`,
+            ],
+            suggestedDirections: [
+              'Tell me more about it',
+              ...topRec.relatedConcepts.slice(0, 2).map((c) => `/research ${c}`),
+            ],
+            createdTaskTopic: topRec.concept,
+            commandUsed: usedCmd,
+          },
+          topRec.concept
+        );
       }
 
-      const reply = this.db.addChatMessage({
-        role: 'elyon',
-        content: `I attempted public research on "${topic}", but could not extract verifiable information. Limitation recorded: ${res.limitationNote ?? 'Source unavailable.'}`,
+      return finalizeReply({
+        content: `I attempted public research on "${cleanTopic}", but could not extract verifiable information. Limitation recorded: ${res.limitationNote ?? 'Source unavailable.'}`,
         epistemicStatus: 'UNKNOWN',
         confidence: 0,
         sources: [],
-        reasoningTrace: [`Attempted public lookup for "${topic}".`, res.limitationNote ?? 'No accessible content retrieved.'],
-        suggestedDirections: [`Teach: ${topic} = <definition>`, 'Open Internet Research tab'],
-        createdTaskTopic: topic,
+        reasoningTrace: [`Attempted public lookup for "${cleanTopic}".`, res.limitationNote ?? 'No accessible content retrieved.'],
+        suggestedDirections: [`/teach ${cleanTopic} = <explanation>`, '/memory ' + cleanTopic],
+        createdTaskTopic: cleanTopic,
+        commandUsed: usedCmd,
       });
-      return { userMessage, reply };
-    }
+    };
 
-    // 3. Explicit skill execution command: "run skill <name> <json>"
-    const skillMatch = input.match(/^run\s+skill\s+([^{]+?)\s*(\{[\s\S]+\})$/i);
-    if (skillMatch) {
-      const skillQuery = skillMatch[1].trim().toLowerCase();
-      const jsonArg = skillMatch[2].trim();
+    const runSkillFlow = (skillQueryRaw: string, jsonArg: string, usedCmd: string | null) => {
+      const skillQuery = skillQueryRaw.trim().toLowerCase();
       const skill = this.db
         .listSkills()
         .find((s) => s.name.toLowerCase().includes(skillQuery) && (s.status === 'APPROVED' || s.status === 'MASTERED'));
       if (!skill) {
-        const reply = this.db.addChatMessage({
-          role: 'elyon',
-          content: `No approved or mastered skill matching "${skillMatch[1].trim()}" was found in the Skill Registry. Unapproved draft skills cannot be executed automatically.`,
+        return finalizeReply({
+          content: `No approved or mastered skill matching "${skillQueryRaw.trim()}" was found in the Skill Registry. Unapproved draft skills cannot be executed automatically.`,
           epistemicStatus: 'UNKNOWN',
           confidence: 0,
           sources: [],
           reasoningTrace: ['Checked Skill Registry for approved/mastered skills.', 'No matching approved skill found.'],
-          suggestedDirections: ['Open Skill Laboratory'],
+          suggestedDirections: ['/stage', '/help'],
+          commandUsed: usedCmd,
         });
-        return { userMessage, reply };
       }
       try {
         const parsedArg = JSON.parse(jsonArg) as Record<string, unknown>;
         const execRes = runSkillInSandbox(skill.code, parsedArg);
-        const reply = this.db.addChatMessage({
-          role: 'elyon',
+        return finalizeReply({
           content: execRes.success
             ? `Executed approved skill "${skill.name}" (v${skill.version}) in isolated sandbox (${execRes.durationMs} ms).\nResult: ${JSON.stringify(execRes.output)}`
             : `Skill "${skill.name}" failed inside sandbox: ${execRes.error}`,
@@ -325,29 +384,282 @@ export class ElyonEngine {
           confidence: execRes.success ? 0.95 : 0.2,
           sources: [{ title: `Procedural Skill: ${skill.name} v${skill.version}`, url: null, status: 'VERIFIED' }],
           reasoningTrace: [`Matched approved skill "${skill.name}".`, `Ran inside isolated VM sandbox (${execRes.durationMs}ms).`],
-          suggestedDirections: ['Inspect Skill Laboratory'],
+          suggestedDirections: ['/stage', '/help'],
           executedSkillName: skill.name,
+          commandUsed: usedCmd,
         });
-        return { userMessage, reply };
       } catch (err) {
-        const reply = this.db.addChatMessage({
-          role: 'elyon',
+        return finalizeReply({
           content: `Could not parse JSON input for skill "${skill.name}": ${(err as Error).message}`,
           epistemicStatus: 'UNVERIFIED',
           confidence: 0,
           sources: [],
           reasoningTrace: ['Failed JSON argument parse.'],
-          suggestedDirections: ['Check skill input schema in Skill Laboratory'],
+          suggestedDirections: ['/help'],
+          commandUsed: usedCmd,
         });
-        return { userMessage, reply };
       }
+    };
+
+    // 1. Structured Slash Commands
+    if (parsedSlash) {
+      if (parsedSlash.name === 'help') {
+        const commandList = SLASH_COMMANDS.map((c) => `${c.syntax} — ${c.description}`).join('\n');
+        return finalizeReply({
+          content: `Here are the chat commands I support:\n\n${commandList}\n\nYou can also chat naturally, ask questions about any topic (with Auto-Research ${effectiveAutoResearch ? 'On' : 'Off'}), or ask follow-up questions like "Tell me more about it".`,
+          epistemicStatus: 'KNOWN',
+          confidence: 1.0,
+          sources: [{ title: 'ELYON Chat Command Registry', url: null, status: 'KNOWN' }],
+          reasoningTrace: ['Returned deterministic slash command reference.'],
+          suggestedDirections: ['/stage', '/research Photosynthesis', '/memory information'],
+          commandUsed: '/help',
+        });
+      }
+
+      if (parsedSlash.name === 'stage') {
+        const snap = this.getSystemSnapshot();
+        const nextStage = snap.stages.find((s) => !s.unlocked);
+        const unmet = nextStage
+          ? nextStage.criteria
+              .filter((c) => !c.met)
+              .map((c) => `${c.label} (${c.current}/${c.target})`)
+              .join('; ')
+          : 'All developmental stages unlocked.';
+
+        return finalizeReply({
+          content: `Current Developmental Status: ${snap.currentStage.code} — ${snap.currentStage.name}\nObjective: ${snap.currentStage.objective}\n\nLive SQLite Metrics:\n• Knowledge records: ${snap.metrics.totalKnowledgeRecords} (${snap.metrics.verifiedKnowledgeRecords} verified/foundational)\n• Vocabulary terms: ${snap.metrics.vocabularySize}\n• Knowledge Graph links: ${snap.metrics.graphEdges}\n• Mastered skills: ${snap.metrics.skillsMastered} · Experiments: ${snap.metrics.experimentsConducted}\n${
+            nextStage ? `\nNext Milestone (${nextStage.code} — ${nextStage.name}): ${unmet}` : `\n${unmet}`
+          }`,
+          epistemicStatus: 'KNOWN',
+          confidence: 1.0,
+          sources: [{ title: 'ELYON Metacognitive Developmental State', url: null, status: 'KNOWN' }],
+          reasoningTrace: [
+            'Evaluated live SQLite developmental counters against stage criteria.',
+            `Active stage: ${snap.currentStage.code} (${snap.currentStage.name}).`,
+          ],
+          suggestedDirections: ['What have you learned recently?', '/research Gravity', '/help'],
+          commandUsed: '/stage',
+        });
+      }
+
+      if (parsedSlash.name === 'memory') {
+        if (!parsedSlash.query) {
+          return finalizeReply({
+            content: 'Provide a search term to inspect my local SQLite memory without triggering web research. Example: /memory information',
+            epistemicStatus: 'KNOWN',
+            confidence: 1.0,
+            sources: [],
+            reasoningTrace: ['Parsed /memory command with empty query.'],
+            suggestedDirections: ['/memory information', '/memory learning', '/stage'],
+            commandUsed: '/memory',
+          });
+        }
+        const ftsHits = this.db.searchKnowledgeFts(parsedSlash.query, 5);
+        const allRecords = this.db.listKnowledgeRecords(300);
+        const tfidfHits = rankByTfIdf(
+          parsedSlash.query,
+          allRecords.map((r) => ({ id: r.id, text: `${r.concept} ${r.summary} ${r.information} ${r.domain}`, record: r })),
+          5
+        )
+          .filter((h) => h.score >= 0.12)
+          .map((h) => h.doc.record);
+
+        const combinedMap = new Map(ftsHits.map((r) => [r.id, r]));
+        for (const r of tfidfHits) {
+          if (!combinedMap.has(r.id)) combinedMap.set(r.id, r);
+        }
+        const hits = [...combinedMap.values()].slice(0, 5);
+
+        if (hits.length === 0) {
+          return finalizeReply({
+            content: `No local SQLite memory records matched "${parsedSlash.query}". (Web research was not invoked because /memory searches local storage only.)`,
+            epistemicStatus: 'UNKNOWN',
+            confidence: 0,
+            sources: [],
+            reasoningTrace: [`Ran local-only FTS5 and TF-IDF lookup for "${parsedSlash.query}".`, '0 matching records found.'],
+            suggestedDirections: [`/research ${parsedSlash.query}`, `/teach ${parsedSlash.query} = <explanation>`],
+            commandUsed: '/memory',
+          });
+        }
+
+        const lines = hits.map(
+          (r) => `• ${r.concept} [${r.epistemicStatus}, ${(r.confidence * 100).toFixed(0)}% · ${r.domain}]: ${r.summary.slice(0, 160)}`
+        );
+        return finalizeReply(
+          {
+            content: `Found ${hits.length} local memory record(s) matching "${parsedSlash.query}":\n\n${lines.join('\n')}`,
+            epistemicStatus: hits[0].epistemicStatus,
+            confidence: hits[0].confidence,
+            sources: hits.map((r) => ({ title: `${r.concept} — ${r.source}`, url: r.sourceUrl, status: r.epistemicStatus })),
+            reasoningTrace: [
+              `Searched SQLite FTS5 + local TF-IDF index for "${parsedSlash.query}" (offline memory-only mode).`,
+              `Matched ${hits.length} persistent knowledge record(s).`,
+            ],
+            suggestedDirections: ['Tell me more about it', `/research ${hits[0].concept}`],
+            commandUsed: '/memory',
+          },
+          hits[0].concept
+        );
+      }
+
+      if (parsedSlash.name === 'research') {
+        return runExplicitResearchFlow(parsedSlash.topic, '/research');
+      }
+
+      if (parsedSlash.name === 'teach') {
+        if (parsedSlash.invalid) {
+          return finalizeReply({
+            content: parsedSlash.error,
+            epistemicStatus: 'KNOWN',
+            confidence: 1.0,
+            sources: [],
+            reasoningTrace: ['Rejected malformed /teach command syntax.'],
+            suggestedDirections: ['/teach Entropy = Measure of disorder or uncertainty in a system.', '/help'],
+            commandUsed: '/teach',
+          });
+        }
+        return runTeachFlow(parsedSlash.concept, parsedSlash.explanation, '/teach');
+      }
+
+      if (parsedSlash.name === 'skill') {
+        if (parsedSlash.invalid) {
+          return finalizeReply({
+            content: parsedSlash.error,
+            epistemicStatus: 'KNOWN',
+            confidence: 1.0,
+            sources: [],
+            reasoningTrace: ['Rejected malformed /skill command syntax.'],
+            suggestedDirections: ['/help', '/stage'],
+            commandUsed: '/skill',
+          });
+        }
+        return runSkillFlow(parsedSlash.skillName, parsedSlash.jsonArgs, '/skill');
+      }
+
+      return finalizeReply({
+        content: `Unknown slash command "${parsedSlash.rawCommand}". Type /help to see all supported commands.`,
+        epistemicStatus: 'KNOWN',
+        confidence: 1.0,
+        sources: [],
+        reasoningTrace: [`Unrecognized slash command "${parsedSlash.rawCommand}".`],
+        suggestedDirections: ['/help', '/stage'],
+        commandUsed: parsedSlash.rawCommand,
+      });
+    }
+
+    const lower = input.toLowerCase();
+    const reasoningTrace: string[] = [];
+
+    // 2. Legacy explicit directives (teach:, research <topic>, run skill)
+    const teachMatch = input.match(/^(?:teach|learn)\s*:\s*([^=:\n]{2,80})\s*(?:=|:|-)\s*(.+)$/is);
+    if (teachMatch) {
+      return runTeachFlow(teachMatch[1].trim(), teachMatch[2].trim(), '/teach');
+    }
+
+    const researchMatch = input.match(/^(?:research|investigate|explore)\s+["']?(.+?)["']?$/i);
+    if (researchMatch) {
+      return runExplicitResearchFlow(researchMatch[1].trim(), '/research');
+    }
+
+    const skillMatch = input.match(/^run\s+skill\s+([^{]+?)\s*(\{[\s\S]+\})$/i);
+    if (skillMatch) {
+      return runSkillFlow(skillMatch[1].trim(), skillMatch[2].trim(), '/skill');
+    }
+
+    // 3. Natural conversational intents (greetings, thanks, farewells, capabilities, recent learning)
+    const intent = detectConversationalIntent(input, Boolean(session.lastTopic));
+
+    if (intent === 'GREETING') {
+      const snap = this.getSystemSnapshot();
+      const acquiredCount = Math.max(0, snap.metrics.totalKnowledgeRecords - 2);
+      return finalizeReply({
+        content: `Hello ${snap.identity.creator}. I am ${snap.identity.name}, currently at ${snap.currentStage.code} — ${snap.currentStage.name} with ${snap.metrics.totalKnowledgeRecords} knowledge record(s) (${acquiredCount} acquired beyond my foundational identity) and ${snap.metrics.vocabularySize} vocabulary term(s).\n\nAuto-Research is currently ${effectiveAutoResearch ? 'On' : 'Off'}. Ask me about any topic, teach me something new with /teach, or type / to browse commands.`,
+        epistemicStatus: 'KNOWN',
+        confidence: 1.0,
+        sources: [{ title: 'Foundational Identity & Live SQLite State', url: null, status: 'KNOWN' }],
+        reasoningTrace: [
+          'Classified message as conversational greeting.',
+          `Loaded live developmental state: ${snap.currentStage.code} (${snap.metrics.totalKnowledgeRecords} records).`,
+        ],
+        suggestedDirections: ['What is photosynthesis?', 'What have you learned recently?', '/stage', '/help'],
+      });
+    }
+
+    if (intent === 'THANKS') {
+      return finalizeReply({
+        content: session.lastTopic
+          ? `You are welcome, Aman Verma. Would you like to explore "${session.lastTopic}" further, or investigate a new topic?`
+          : 'You are welcome, Aman Verma. Let me know what you would like to explore, research, or teach next.',
+        epistemicStatus: 'KNOWN',
+        confidence: 1.0,
+        sources: [{ title: 'ELYON Conversational Engine', url: null, status: 'KNOWN' }],
+        reasoningTrace: ['Classified message as conversational acknowledgement.'],
+        suggestedDirections: session.lastTopic
+          ? ['Tell me more about it', '/stage', '/help']
+          : ['What have you learned recently?', '/stage', '/help'],
+      });
+    }
+
+    if (intent === 'FAREWELL') {
+      return finalizeReply({
+        content:
+          'Goodbye, Aman Verma. All memories, knowledge graph connections, and chat threads remain safely persisted in SQLite whenever you return.',
+        epistemicStatus: 'KNOWN',
+        confidence: 1.0,
+        sources: [{ title: 'ELYON Persistent Storage State', url: null, status: 'KNOWN' }],
+        reasoningTrace: ['Classified message as farewell; confirmed SQLite persistence.'],
+        suggestedDirections: ['/stage'],
+      });
+    }
+
+    if (intent === 'CAPABILITIES') {
+      const snap = this.getSystemSnapshot();
+      return finalizeReply({
+        content: `Here is what I can do right now at ${snap.currentStage.code} — ${snap.currentStage.name}:\n\n• Answer questions from my persistent SQLite semantic memory and Knowledge Graph.\n• Automatically research unfamiliar topics across free public sources (Wikipedia, Wikidata, OpenAlex) when Auto-Research is On — with zero external AI API keys.\n• Learn directly from you via /teach <Concept> = <explanation>.\n• Search offline memory via /memory <query>, inspect milestones via /stage, and run approved procedural skills via /skill.\n• Distinguish honestly between KNOWN, VERIFIED, LEARNED, INFERRED, UNVERIFIED, and UNKNOWN claims.`,
+        epistemicStatus: 'KNOWN',
+        confidence: 1.0,
+        sources: [{ title: 'ELYON Computational Architecture', url: null, status: 'KNOWN' }],
+        reasoningTrace: ['Reported verified local capabilities without claiming pretrained human knowledge.'],
+        suggestedDirections: ['What is photosynthesis?', '/stage', '/help'],
+      });
+    }
+
+    if (intent === 'RECENT_LEARNING') {
+      const acquired = this.db
+        .listKnowledgeRecords(25)
+        .filter((r) => r.sourceType !== 'IDENTITY')
+        .slice(0, 6);
+      if (acquired.length === 0) {
+        return finalizeReply({
+          content:
+            'I have not acquired any external concepts beyond my two foundational identity records (ELYON and Aman Verma) yet. Ask me a question with Auto-Research On, or run /research Information to begin.',
+          epistemicStatus: 'KNOWN',
+          confidence: 1.0,
+          sources: [{ title: 'SQLite Semantic Memory', url: null, status: 'KNOWN' }],
+          reasoningTrace: ['Queried recent non-identity records in SQLite; 0 acquired records found.'],
+          suggestedDirections: ['/research Information', 'What is photosynthesis?'],
+        });
+      }
+      const list = acquired
+        .map((r) => `• ${r.concept} (${r.epistemicStatus} · ${r.domain}): ${r.summary.slice(0, 140)}`)
+        .join('\n');
+      return finalizeReply(
+        {
+          content: `Here are my ${acquired.length} most recently acquired concepts:\n\n${list}`,
+          epistemicStatus: 'KNOWN',
+          confidence: 1.0,
+          sources: acquired.map((r) => ({ title: `${r.concept} — ${r.source}`, url: r.sourceUrl, status: r.epistemicStatus })),
+          reasoningTrace: [`Loaded ${acquired.length} latest non-identity semantic records from SQLite.`],
+          suggestedDirections: [`Tell me more about ${acquired[0].concept}`, '/stage'],
+        },
+        acquired[0].concept
+      );
     }
 
     // 4. Identity / Self-introspection questions
     if (/\b(who are you|your name|who created you|your creator|what stage|how much do you know)\b/i.test(lower)) {
       const snap = this.getSystemSnapshot();
-      const reply = this.db.addChatMessage({
-        role: 'elyon',
+      return finalizeReply({
         content: `My name is ${snap.identity.name}, created by ${snap.identity.creator}. I am currently at ${snap.currentStage.code} — ${snap.currentStage.name}. I currently hold ${snap.metrics.totalKnowledgeRecords} knowledge record(s) (${snap.metrics.verifiedKnowledgeRecords} verified/foundational), ${snap.metrics.vocabularySize} vocabulary term(s), ${snap.metrics.graphEdges} graph link(s), and ${snap.metrics.skillsMastered} mastered skill(s).`,
         epistemicStatus: 'KNOWN',
         confidence: 1.0,
@@ -356,36 +668,105 @@ export class ElyonEngine {
           'Read foundational identity record from SQLite.',
           `Computed live developmental stage from measurable counters: ${snap.currentStage.code}.`,
         ],
-        suggestedDirections: ['Research "Information"', 'Run a self-evaluation test'],
+        suggestedDirections: ['/stage', 'What have you learned recently?', '/research Information'],
       });
-      return { userMessage, reply };
     }
 
     // 5. Provenance question ("how did you learn...")
-    const provenanceMatch = lower.match(/how did you learn(?: about)?\s+(.+?)[\?\.]*$/);
+    const provenanceMatch = lower.match(/how did you learn(?: about)?\s+(.+?)[?.]*$/);
     if (provenanceMatch) {
-      const subject = provenanceMatch[1].trim();
+      const rawSubject = provenanceMatch[1].trim();
+      const subject =
+        /^(?:it|that|this)$/i.test(rawSubject) && session.lastTopic ? session.lastTopic : rawSubject;
       const matches = this.db.searchKnowledgeFts(subject, 3);
       if (matches.length > 0) {
         const top = matches[0];
-        const reply = this.db.addChatMessage({
-          role: 'elyon',
-          content: `I acquired "${top.concept}" on ${new Date(top.acquisitionDate).toLocaleString()} via ${top.sourceType} (${top.source}). Current verification status is ${top.verificationStatus} with confidence ${(top.confidence * 100).toFixed(0)}%.`,
-          epistemicStatus: top.epistemicStatus,
-          confidence: top.confidence,
-          sources: [{ title: top.source, url: top.sourceUrl, status: top.epistemicStatus }],
-          reasoningTrace: [`Retrieved provenance record ${top.id} via SQLite FTS5.`, `Verified source type: ${top.sourceType}.`],
-          suggestedDirections: [`Research "${top.concept}" for corroboration`],
-        });
-        return { userMessage, reply };
+        return finalizeReply(
+          {
+            content: `I acquired "${top.concept}" on ${new Date(top.acquisitionDate).toLocaleString()} via ${top.sourceType} (${top.source}). Current verification status is ${top.verificationStatus} with confidence ${(top.confidence * 100).toFixed(0)}%.`,
+            epistemicStatus: top.epistemicStatus,
+            confidence: top.confidence,
+            sources: [{ title: top.source, url: top.sourceUrl, status: top.epistemicStatus }],
+            reasoningTrace: [`Retrieved provenance record ${top.id} via SQLite FTS5.`, `Verified source type: ${top.sourceType}.`],
+            suggestedDirections: ['Tell me more about it', `/research ${top.concept}`],
+          },
+          top.concept
+        );
       }
     }
 
-    // 6. Retrieve from Semantic Memory (FTS5 + TF-IDF Cosine Ranking)
+    // 6. Multi-turn follow-up resolution referencing session.lastTopic
+    if (intent === 'FOLLOW_UP' && session.lastTopic) {
+      const topic = session.lastTopic;
+      const allRecords = this.db.listKnowledgeRecords(300);
+      const normTopic = normalizeConceptKey(topic);
+      const record =
+        allRecords.find((r) => normalizeConceptKey(r.concept) === normTopic) ??
+        this.db.searchKnowledgeFts(topic, 1)[0];
+
+      if (record) {
+        const relatedEdges = this.db
+          .listGraphEdges(400)
+          .filter(
+            (e) =>
+              normalizeConceptKey(e.sourceConcept) === normalizeConceptKey(record.concept) ||
+              normalizeConceptKey(e.targetConcept) === normalizeConceptKey(record.concept)
+          )
+          .slice(0, 8);
+
+        const detailText =
+          record.information.trim().length > record.summary.trim().length + 20
+            ? record.information
+            : `${record.summary}\n\n(This is all the detail currently stored in my memory for "${record.concept}".)`;
+
+        const graphSection =
+          relatedEdges.length > 0
+            ? `\n\nKnowledge Graph connections (${relatedEdges.length}):\n${relatedEdges
+                .map((e) => `• ${e.sourceConcept} —[${e.relation}]→ ${e.targetConcept}`)
+                .join('\n')}`
+            : '';
+
+        const relatedSection =
+          record.relatedConcepts.length > 0
+            ? `\n\nRelated concepts: ${record.relatedConcepts.slice(0, 6).join(', ')}.`
+            : '';
+
+        return finalizeReply(
+          {
+            content: `Deeper details on "${record.concept}" (${record.epistemicStatus}, ${(record.confidence * 100).toFixed(0)}% confidence · ${record.domain}):\n\n${detailText}${graphSection}${relatedSection}`,
+            epistemicStatus: record.epistemicStatus,
+            confidence: record.confidence,
+            sources: [{ title: `${record.concept} — ${record.source}`, url: record.sourceUrl, status: record.epistemicStatus }],
+            reasoningTrace: [
+              `Resolved multi-turn follow-up reference to active thread topic "${topic}".`,
+              `Loaded full SQLite semantic record "${record.concept}" and ${relatedEdges.length} Knowledge Graph edge(s).`,
+            ],
+            suggestedDirections: [
+              ...(record.relatedConcepts.slice(0, 2).map((c) => `What is ${c}?`)),
+              `/research ${record.concept}`,
+            ],
+          },
+          record.concept
+        );
+      }
+    }
+
+    // 7. Local SQLite Semantic Memory Retrieval (exact concept match + TF-IDF Cosine Ranking)
+    const extractedTopic = extractFactualQueryTopic(input, session.lastTopic);
+    const extractedKey = normalizeConceptKey(extractedTopic);
+    const mentionsIdentity = /\b(elyon|aman|verma|creator|identity)\b/i.test(lower);
     const allRecords = this.db.listKnowledgeRecords(300);
+    const searchableRecords = mentionsIdentity
+      ? allRecords
+      : allRecords.filter((r) => r.sourceType !== 'IDENTITY');
+
+    const exactConceptRecord = extractedKey
+      ? searchableRecords.find((r) => normalizeConceptKey(r.concept) === extractedKey)
+      : undefined;
+
     const ranked = rankByTfIdf(
-      input,
-      allRecords.map((r) => ({
+      `${input} ${extractedTopic}`,
+      searchableRecords.map((r) => ({
         id: r.id,
         text: `${r.concept} ${r.summary} ${r.information} ${r.domain}`,
         record: r,
@@ -393,10 +774,25 @@ export class ElyonEngine {
       3
     );
 
-    reasoningTrace.push(`Searched ${allRecords.length} persistent knowledge records using local TF-IDF cosine similarity.`);
+    reasoningTrace.push(
+      `Searched ${searchableRecords.length} persistent semantic record(s) using concept normalization and local TF-IDF cosine similarity.`
+    );
 
-    if (ranked.length > 0 && ranked[0].score >= 0.14) {
-      const top = ranked[0].doc.record;
+    // Prefer exact concept hit; otherwise require solid TF-IDF score AND ensure concept relevance when querying a specific entity
+    const topRanked = ranked[0];
+    const strongSemanticHit =
+      exactConceptRecord ??
+      (topRanked &&
+      topRanked.score >= 0.22 &&
+      (!extractedKey ||
+        normalizeConceptKey(topRanked.doc.record.concept).includes(extractedKey) ||
+        extractedKey.includes(normalizeConceptKey(topRanked.doc.record.concept)) ||
+        topRanked.score >= 0.36)
+        ? topRanked.doc.record
+        : undefined);
+
+    if (strongSemanticHit) {
+      const top = strongSemanticHit;
       const relatedEdges = this.db
         .listGraphEdges(300)
         .filter(
@@ -419,78 +815,132 @@ export class ElyonEngine {
           : '';
 
       reasoningTrace.push(
-        `Top match: "${top.concept}" (TF-IDF score ${ranked[0].score}, epistemic status ${top.epistemicStatus}).`,
+        exactConceptRecord
+          ? `Exact normalized concept match: "${top.concept}" (${top.epistemicStatus}).`
+          : `Top TF-IDF match: "${top.concept}" (score ${topRanked.score}, epistemic status ${top.epistemicStatus}).`,
         `Retrieved ${relatedEdges.length} connected Knowledge Graph edge(s).`
       );
 
-      const reply = this.db.addChatMessage({
-        role: 'elyon',
-        content: `Based on my acquired knowledge of "${top.concept}" (${top.epistemicStatus}, confidence ${(top.confidence * 100).toFixed(0)}%):\n\n${top.summary}${graphNote}${conflictNote}`,
-        epistemicStatus: top.epistemicStatus,
-        confidence: top.confidence,
-        sources: ranked.map((r) => ({
-          title: `${r.doc.record.concept} — ${r.doc.record.source}`,
-          url: r.doc.record.sourceUrl,
-          status: r.doc.record.epistemicStatus,
-        })),
-        reasoningTrace,
-        suggestedDirections:
-          top.relatedConcepts.length > 0
-            ? top.relatedConcepts.slice(0, 3).map((c) => `Research "${c}"`)
-            : [`Research "${top.concept}"`],
-      });
-      return { userMessage, reply };
+      const sourceList = exactConceptRecord
+        ? [{ title: `${top.concept} — ${top.source}`, url: top.sourceUrl, status: top.epistemicStatus }]
+        : ranked.map((r) => ({
+            title: `${r.doc.record.concept} — ${r.doc.record.source}`,
+            url: r.doc.record.sourceUrl,
+            status: r.doc.record.epistemicStatus,
+          }));
+
+      return finalizeReply(
+        {
+          content: `Based on my acquired knowledge of "${top.concept}" (${top.epistemicStatus}, confidence ${(top.confidence * 100).toFixed(0)}%):\n\n${top.summary}${graphNote}${conflictNote}`,
+          epistemicStatus: top.epistemicStatus,
+          confidence: top.confidence,
+          sources: sourceList,
+          reasoningTrace,
+          suggestedDirections: [
+            'Tell me more about it',
+            ...(top.relatedConcepts.length > 0
+              ? top.relatedConcepts.slice(0, 2).map((c) => `What is ${c}?`)
+              : [`/research ${top.concept}`]),
+          ],
+        },
+        top.concept
+      );
     }
 
-    // 7. Honest epistemic admission: UNKNOWN -> Queue curiosity + research task!
-    const queryKeywords = extractKeywords(input, 3);
-    const inferredTopic =
-      queryKeywords.length > 0
-        ? queryKeywords
-            .slice(0, 2)
-            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(' ')
-        : input.replace(/[?.!]+$/, '').slice(0, 48);
+    // 8. Automatic Public Web Research Fallback (Zero-API-Key Wikipedia / Wikidata / OpenAlex)
+    const inferredTopic = extractedTopic;
+    let autoResearchNote: string | null = null;
 
-    this.db.addCuriosityQuestion({
-      question: input.endsWith('?') ? input : `What is ${inferredTopic}?`,
-      topic: inferredTopic,
-      whyItMatters: 'Asked by Creator Aman Verma while absent from ELYON semantic memory.',
-      existingKnowledge: 'No matching record found in SQLite semantic memory.',
-      missingKnowledge: `Verified definition, sources, and relationships for "${inferredTopic}".`,
-      priority: 92,
-    });
+    if (effectiveAutoResearch && isValidResearchTopic(inferredTopic)) {
+      reasoningTrace.push(
+        `No local memory record matched "${inferredTopic}". Auto-Research is On — querying public sources (Wikipedia / Wikidata / OpenAlex).`
+      );
+      const queueItem = this.db.addResearchQueueItem({
+        topic: inferredTopic,
+        targetUrl: null,
+        reason: `Auto-researched during conversation with Aman Verma.`,
+        priority: 94,
+      });
+      const res = await executePublicResearch(this.db, { topic: inferredTopic, queueItemId: queueItem.id });
+      const topRec = res.recordsCreated[0];
 
-    this.db.addResearchQueueItem({
-      topic: inferredTopic,
-      targetUrl: null,
-      reason: `Knowledge gap identified during conversation with Aman Verma.`,
-      priority: 92,
-    });
+      if (topRec) {
+        const successSources = res.sourcesChecked.filter((s) => s.status === 'SUCCESS');
+        reasoningTrace.push(
+          `Not found in local memory; automatically researched public sources (${successSources.length}/${res.sourcesChecked.length} succeeded).`,
+          `Persisted "${topRec.concept}" (${topRec.epistemicStatus}, ${(topRec.confidence * 100).toFixed(0)}% confidence), +${res.edgesAdded} graph links, +${res.vocabularyLearned} vocab terms.`
+        );
+
+        return finalizeReply(
+          {
+            content: `I did not have "${topRec.concept}" in my local memory yet, so I automatically researched public sources.\n\n${topRec.summary}\n\nStored in SQLite as ${topRec.epistemicStatus} (${(topRec.confidence * 100).toFixed(0)}% confidence) with ${res.edgesAdded} Knowledge Graph link(s) and ${res.vocabularyLearned} vocabulary term(s).${
+              res.conflictsDetected.length > 0 ? `\n\nContradiction flagged: ${res.conflictsDetected.join(' ')}` : ''
+            }`,
+            epistemicStatus: topRec.epistemicStatus,
+            confidence: topRec.confidence,
+            sources: successSources.map((s) => ({ title: s.title, url: s.url, status: topRec.epistemicStatus })),
+            reasoningTrace,
+            suggestedDirections: [
+              'Tell me more about it',
+              ...topRec.relatedConcepts.slice(0, 2).map((c) => `What is ${c}?`),
+            ],
+            createdTaskTopic: topRec.concept,
+          },
+          topRec.concept
+        );
+      }
+
+      autoResearchNote = res.limitationNote ?? 'No verifiable public source returned extractable facts.';
+      reasoningTrace.push(`Auto-research attempted for "${inferredTopic}" but found no verifiable facts: ${autoResearchNote}`);
+    }
+
+    // 9. Honest Epistemic Admission: UNKNOWN -> Queue curiosity + research gap
+    if (isValidResearchTopic(inferredTopic)) {
+      this.db.addCuriosityQuestion({
+        question: input.endsWith('?') ? input : `What is ${inferredTopic}?`,
+        topic: inferredTopic,
+        whyItMatters: 'Asked by Creator Aman Verma while absent from ELYON semantic memory.',
+        existingKnowledge: 'No matching record found in SQLite semantic memory.',
+        missingKnowledge: `Verified definition, sources, and relationships for "${inferredTopic}".`,
+        priority: 92,
+      });
+
+      if (!effectiveAutoResearch) {
+        this.db.addResearchQueueItem({
+          topic: inferredTopic,
+          targetUrl: null,
+          reason: `Knowledge gap identified during conversation with Aman Verma.`,
+          priority: 92,
+        });
+      }
+    }
 
     this.db.addMemoryEntry({
       layer: 'WORKING',
       title: `Knowledge Gap: ${inferredTopic}`,
-      content: `Creator asked "${input}". No verified memory matched. Queued "${inferredTopic}" for public research.`,
-      metadata: { query: input, topic: inferredTopic },
+      content: `Creator asked "${input}". No verified memory matched. Logged "${inferredTopic}" as an open knowledge gap.`,
+      metadata: { query: input, topic: inferredTopic, autoResearch: effectiveAutoResearch },
       confidence: 1.0,
     });
 
-    const reply = this.db.addChatMessage({
-      role: 'elyon',
-      content: `I do not know the answer to that yet. No record in my persistent memory matches "${inferredTopic}" with sufficient confidence. Rather than fabricate an answer, I have marked this as UNKNOWN, logged a curiosity question, and queued "${inferredTopic}" in my Internet Research Queue. You can type "research ${inferredTopic}" to investigate it now, or teach me directly using "teach: ${inferredTopic} = <explanation>".`,
+    const admissionReason = autoResearchNote
+      ? `I automatically checked public sources for "${inferredTopic}", but could not extract verifiable facts (${autoResearchNote}).`
+      : effectiveAutoResearch
+      ? `No record in my persistent memory matches "${inferredTopic}" with sufficient confidence.`
+      : `Auto-Research is currently Off, and no record in my local memory matches "${inferredTopic}" yet.`;
+
+    return finalizeReply({
+      content: `I do not know the answer to that yet. ${admissionReason} Rather than fabricate an answer, I have marked this as UNKNOWN and logged a curiosity gap. You can run /research ${inferredTopic} or teach me directly with /teach ${inferredTopic} = <explanation>.`,
       epistemicStatus: 'UNKNOWN',
       confidence: 0,
       sources: [],
       reasoningTrace: [
         ...reasoningTrace,
-        'No semantic record exceeded retrieval confidence threshold (0.14).',
-        `Logged knowledge gap and queued "${inferredTopic}" for autonomous public research.`,
+        'Refused to fabricate an unsupported claim; emitted honest UNKNOWN classification.',
       ],
-      suggestedDirections: [`Research "${inferredTopic}"`, `Teach: ${inferredTopic} = ...`],
+      suggestedDirections: [`/research ${inferredTopic}`, `/teach ${inferredTopic} = <explanation>`],
       createdTaskTopic: inferredTopic,
     });
-    return { userMessage, reply };
   }
 
   // --- Autonomous Learning Cycle & Controlled Scheduler ---
@@ -509,17 +959,49 @@ export class ElyonEngine {
     const scheduler = this.db.getKv<SchedulerState>('scheduler_state')!;
 
     try {
-      // Pick highest-priority PENDING item from research queue, or pick an unexplored core subject
-      const pendingQueue = this.db.listResearchQueue(40).filter((q) => q.status === 'PENDING');
+      // Pick highest-priority valid PENDING item from research queue, or pick a non-looping canonical subject seed
+      const allQueue = this.db.listResearchQueue(200);
+      const pendingQueue = allQueue.filter(
+        (q) => q.status === 'PENDING' && (Boolean(q.targetUrl) || isValidResearchTopic(q.topic))
+      );
       let queueItem = pendingQueue[0];
+      let domainHint: string | null = null;
 
       if (!queueItem) {
         const snap = this.getSystemSnapshot();
-        const unexplored = snap.coreSubjects.find((s) => s.status === 'UNEXPLORED') ?? snap.coreSubjects[0];
+        const knownConceptKeys = new Set(
+          this.db
+            .listKnowledgeRecords(500)
+            .map((r) => normalizeConceptKey(r.concept))
+            .filter(Boolean)
+        );
+        const attemptedQueueKeys = new Set(
+          allQueue
+            .filter((q) => q.status === 'COMPLETED' || q.status === 'BLOCKED' || q.status === 'RUNNING')
+            .map((q) => normalizeConceptKey(q.topic))
+            .filter(Boolean)
+        );
+        const queuedCuriosityTopics = this.db
+          .listCuriosityQuestions(80)
+          .filter((c) => c.status === 'QUEUED')
+          .map((c) => c.topic);
+
+        const picked = pickNextAutonomousTopic({
+          coreSubjects: snap.coreSubjects,
+          knownConceptKeys,
+          attemptedQueueKeys,
+          queuedCuriosityTopics,
+        });
+
+        const chosenTopic = picked?.topic ?? 'Information theory';
+        domainHint = picked?.domainHint ?? null;
+
         queueItem = this.db.addResearchQueueItem({
-          topic: unexplored.name,
+          topic: chosenTopic,
           targetUrl: null,
-          reason: `Autonomous active learning selected under-explored core interest: ${unexplored.name}.`,
+          reason:
+            picked?.reason ??
+            `Autonomous active learning selected "${chosenTopic}" to broaden cross-domain knowledge.`,
           priority: 80,
         });
       }
@@ -533,6 +1015,7 @@ export class ElyonEngine {
         topic: queueItem.topic,
         targetUrl: queueItem.targetUrl,
         queueItemId: queueItem.id,
+        domainHint,
       });
 
       this.db.consolidateMemory();
@@ -617,7 +1100,7 @@ export class ElyonEngine {
       } else if (after && after.status === 'RUNNING') {
         this.db.setKv('scheduler_state', { ...after, status: 'IDLE', currentTopic: null });
       }
-    }, 3500);
+    }, 5000);
   }
 
   // --- Multi-Agent Orchestration Framework ---

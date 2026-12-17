@@ -1,5 +1,6 @@
 import type { DevelopmentalStage, DevelopmentalStageId } from './types';
 import { extractKeywords } from './nlp';
+import { isValidResearchTopic, normalizeConceptKey } from './researchHelpers';
 
 export interface CapabilityStats {
   totalKnowledgeRecords: number;
@@ -256,50 +257,66 @@ export interface GeneratedCuriosity {
 
 /**
  * Generates meaningful, non-trivial follow-up questions anchored to newly acquired knowledge and gaps.
+ * Rejects stopwords, generic single words, singular/plural duplicates of known concepts, and fabricated suffixes.
  */
 export function generateCuriosityQuestions(
   concept: string,
   summary: string,
-  knownConcepts: Set<string>
+  knownConcepts: Set<string>,
+  candidateRelatedTopics: string[] = []
 ): GeneratedCuriosity[] {
-  const keywords = extractKeywords(summary, 8).filter(
-    (k) => k.toLowerCase() !== concept.toLowerCase() && !knownConcepts.has(k.toLowerCase())
-  );
+  const normalizedKnown = new Set<string>();
+  for (const c of knownConcepts) {
+    const key = normalizeConceptKey(c);
+    if (key) normalizedKnown.add(key);
+  }
+  const conceptKey = normalizeConceptKey(concept);
+  if (conceptKey) normalizedKnown.add(conceptKey);
+
+  const seenGapKeys = new Set<string>();
+  const validGaps: string[] = [];
+
+  const consider = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!isValidResearchTopic(trimmed)) return;
+    const key = normalizeConceptKey(trimmed);
+    if (!key || normalizedKnown.has(key) || seenGapKeys.has(key)) return;
+    seenGapKeys.add(key);
+    validGaps.push(trimmed.charAt(0).toUpperCase() + trimmed.slice(1));
+  };
+
+  // Prefer structured related topics / linked entities first
+  for (const rel of candidateRelatedTopics) {
+    consider(rel);
+  }
+  // Then high-signal domain keywords extracted from the summary
+  for (const kw of extractKeywords(summary, 12)) {
+    consider(kw);
+  }
 
   const candidates: GeneratedCuriosity[] = [];
-  const primaryGap = keywords[0];
-  const secondaryGap = keywords[1];
+  const primaryGap = validGaps[0];
+  const secondaryGap = validGaps[1];
 
   if (primaryGap) {
-    const capGap = primaryGap.charAt(0).toUpperCase() + primaryGap.slice(1);
     candidates.push({
-      question: `How does ${capGap} mechanistically relate to ${concept}?`,
-      topic: capGap,
+      question: `How does ${primaryGap} mechanistically relate to ${concept}?`,
+      topic: primaryGap,
       whyItMatters: `Bridges an unmapped dependency discovered while studying ${concept}.`,
       existingKnowledge: `${concept}: ${summary.slice(0, 140)}`,
-      missingKnowledge: `Formal definition, mechanism, and verified sources for ${capGap}.`,
+      missingKnowledge: `Formal definition, mechanism, and verified sources for ${primaryGap}.`,
       priority: 82,
     });
   }
 
-  candidates.push({
-    question: `What empirical evidence or foundational principles govern ${concept}?`,
-    topic: `${concept} principles`,
-    whyItMatters: `Moves ${concept} from surface definition toward explanatory understanding.`,
-    existingKnowledge: summary.slice(0, 140),
-    missingKnowledge: `Underlying laws, falsifiable predictions, and primary references for ${concept}.`,
-    priority: 74,
-  });
-
   if (secondaryGap) {
-    const capSecond = secondaryGap.charAt(0).toUpperCase() + secondaryGap.slice(1);
     candidates.push({
-      question: `What distinguishes ${concept} from ${capSecond}, and where do they intersect?`,
-      topic: capSecond,
+      question: `What distinguishes ${concept} from ${secondaryGap}, and where do they intersect?`,
+      topic: secondaryGap,
       whyItMatters: `Strengthens Knowledge Graph differentiation and prevents concept conflation.`,
       existingKnowledge: `${concept} co-occurs with "${secondaryGap}" in retrieved text.`,
-      missingKnowledge: `Comparative attributes and formal boundaries of ${capSecond}.`,
-      priority: 66,
+      missingKnowledge: `Comparative attributes and formal boundaries of ${secondaryGap}.`,
+      priority: 68,
     });
   }
 

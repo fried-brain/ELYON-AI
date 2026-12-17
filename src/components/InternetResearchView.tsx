@@ -1,18 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ResearchQueueItem, ResearchSourceRecord } from '../core/types';
-import { ExternalLink, Globe, Play, Plus, ShieldCheck } from 'lucide-react';
+import { Clock, ExternalLink, Globe, Play, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 
 interface InternetResearchViewProps {
   onDataChanged: () => void;
 }
 
+type QueueFilter = 'ALL' | 'PENDING' | 'COMPLETED' | 'BLOCKED';
+
 export function InternetResearchView({ onDataChanged }: InternetResearchViewProps) {
   const [queue, setQueue] = useState<ResearchQueueItem[]>([]);
   const [sources, setSources] = useState<ResearchSourceRecord[]>([]);
+  const [rateLimits, setRateLimits] = useState<{ host: string; retryInSec: number; consecutive429s: number }[]>([]);
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>('ALL');
   const [topic, setTopic] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
   const [running, setRunning] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +26,7 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
     const res = await api.getResearch();
     setQueue(res.queue);
     setSources(res.sources);
+    setRateLimits(res.rateLimits ?? []);
   };
 
   useEffect(() => {
@@ -85,7 +91,7 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
       });
       setBanner(
         res.recordsCreated.length > 0
-          ? `Completed "${item.topic}": ${res.sourcesChecked.length} sources checked, ${res.recordsCreated.length} knowledge record(s) stored.`
+          ? `Completed "${item.topic}": ${res.sourcesChecked.length} source(s) checked, ${res.recordsCreated.length} knowledge record(s) stored.`
           : `Queue item "${item.topic}" recorded limitation: ${res.limitationNote ?? 'Blocked or empty.'}`
       );
       await load();
@@ -97,17 +103,52 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
     }
   };
 
+  const handleCleanQueue = async () => {
+    setCleaning(true);
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.cleanupResearchQueue();
+      const total = res.removedDuplicates + res.removedInvalid + res.removedCuriosity;
+      setBanner(
+        total > 0
+          ? `Queue cleaned: removed ${res.removedDuplicates} duplicate(s), ${res.removedInvalid} noisy queue item(s), and ${res.removedCuriosity} noisy curiosity question(s).`
+          : 'Research queue is already deduplicated and clean.'
+      );
+      await load();
+      onDataChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const counts = {
+    ALL: queue.length,
+    PENDING: queue.filter((q) => q.status === 'PENDING' || q.status === 'RUNNING').length,
+    COMPLETED: queue.filter((q) => q.status === 'COMPLETED').length,
+    BLOCKED: queue.filter((q) => q.status === 'BLOCKED' || q.status === 'FAILED').length,
+  };
+
+  const filteredQueue = queue.filter((item) => {
+    if (queueFilter === 'ALL') return true;
+    if (queueFilter === 'PENDING') return item.status === 'PENDING' || item.status === 'RUNNING';
+    if (queueFilter === 'COMPLETED') return item.status === 'COMPLETED';
+    return item.status === 'BLOCKED' || item.status === 'FAILED';
+  });
+
   return (
     <div className="space-y-6">
       {/* Direct Public Research & HTML Parser Launcher */}
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-6 space-y-4">
+      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-semibold text-slate-100">
               Public Internet Research & Source Verification
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Zero API keys. Queries Wikipedia, Wikidata, OpenAlex, or any permitted public URL via local HTML parser with SSRF & robots.txt enforcement.
+              Zero API keys. Queries Wikipedia full-text search, Wikidata, OpenAlex scholarly abstracts, or permitted public URLs with SSRF & robots.txt enforcement.
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400 whitespace-nowrap">
@@ -126,7 +167,7 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
               type="text"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="e.g. Solar System, DNA, Gravity"
+              placeholder="e.g. Solar System, DNA, Software engineering"
               className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
             />
           </div>
@@ -164,6 +205,16 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
           </div>
         </form>
 
+        {rateLimits.length > 0 && (
+          <div className="p-3 rounded-md border border-amber-800/70 bg-amber-950/25 text-xs text-amber-300 flex items-center gap-2">
+            <Clock className="w-4 h-4 shrink-0" />
+            <span>
+              Polite rate-limit cooldown active:{' '}
+              {rateLimits.map((r) => `${r.host} (retry in ${r.retryInSec}s)`).join(', ')}. Fallback public sources remain active.
+            </span>
+          </div>
+        )}
+
         {(banner || error) && (
           <div
             className={`p-3 rounded-md border text-xs ${
@@ -178,62 +229,95 @@ export function InternetResearchView({ onDataChanged }: InternetResearchViewProp
       </section>
 
       {/* Research Queue */}
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-3">
-        <h3 className="font-display text-base font-semibold text-slate-100">
-          Autonomous Research Queue ({queue.length})
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 text-slate-400 font-mono">
-              <tr>
-                <th className="py-2 pr-4">Topic / URL</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4 text-right">Sources</th>
-                <th className="py-2 pr-4 text-right">Facts</th>
-                <th className="py-2 pr-4 text-right">Conflicts</th>
-                <th className="py-2 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {queue.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-800/25">
-                  <td className="py-3 pr-4">
-                    <div className="font-medium text-slate-100">{item.topic}</div>
-                    <div className="text-slate-500 line-clamp-1">{item.targetUrl ?? item.reason}</div>
-                    {item.limitationNote && <div className="text-amber-400 mt-0.5">{item.limitationNote}</div>}
-                  </td>
-                  <td className="py-3 pr-4 font-mono">
-                    <span
-                      className={
-                        item.status === 'COMPLETED'
-                          ? 'text-emerald-400'
-                          : item.status === 'BLOCKED' || item.status === 'FAILED'
-                          ? 'text-rose-400'
-                          : 'text-sky-400'
-                      }
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.sourcesChecked}</td>
-                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.factsExtracted}</td>
-                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.conflictsFound}</td>
-                  <td className="py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => void handleRunQueueItem(item)}
-                      disabled={busyItemId === item.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-700 text-slate-200 hover:border-sky-500 hover:text-sky-300 disabled:opacity-40 whitespace-nowrap"
-                    >
-                      <Play className="w-3 h-3" />
-                      <span>{busyItemId === item.id ? 'Running...' : item.status === 'COMPLETED' ? 'Re-verify' : 'Execute'}</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 className="font-display text-base font-semibold text-slate-100">
+            Autonomous Research Queue ({filteredQueue.length}
+            {queueFilter !== 'ALL' ? ` / ${queue.length}` : ''})
+          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            {(['ALL', 'PENDING', 'COMPLETED', 'BLOCKED'] as QueueFilter[]).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setQueueFilter(tab)}
+                className={`px-2.5 py-1 rounded text-xs font-mono transition-colors ${
+                  queueFilter === tab
+                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/50'
+                    : 'bg-[#090C12] text-slate-400 border border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                {tab} ({counts[tab]})
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => void handleCleanQueue()}
+              disabled={cleaning}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border border-slate-700 text-slate-200 hover:border-sky-500 hover:text-sky-300 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{cleaning ? 'Cleaning...' : 'Clean Queue'}</span>
+            </button>
+          </div>
         </div>
+
+        {filteredQueue.length === 0 ? (
+          <p className="py-4 text-xs text-slate-400">No queue entries match the selected status filter.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[540px]">
+              <thead className="border-b border-slate-800 text-slate-400 font-mono">
+                <tr>
+                  <th className="py-2 pr-4">Topic / URL</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 pr-4 text-right">Sources</th>
+                  <th className="py-2 pr-4 text-right">Facts</th>
+                  <th className="py-2 pr-4 text-right">Conflicts</th>
+                  <th className="py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {filteredQueue.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-800/25">
+                    <td className="py-3 pr-4">
+                      <div className="font-medium text-slate-100">{item.topic}</div>
+                      <div className="text-slate-500 line-clamp-1">{item.targetUrl ?? item.reason}</div>
+                      {item.limitationNote && <div className="text-amber-400 mt-0.5">{item.limitationNote}</div>}
+                    </td>
+                    <td className="py-3 pr-4 font-mono">
+                      <span
+                        className={
+                          item.status === 'COMPLETED'
+                            ? 'text-emerald-400'
+                            : item.status === 'BLOCKED' || item.status === 'FAILED'
+                            ? 'text-rose-400'
+                            : 'text-sky-400'
+                        }
+                      >
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.sourcesChecked}</td>
+                    <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.factsExtracted}</td>
+                    <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.conflictsFound}</td>
+                    <td className="py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleRunQueueItem(item)}
+                        disabled={busyItemId === item.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-700 text-slate-200 hover:border-sky-500 hover:text-sky-300 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        <Play className="w-3 h-3" />
+                        <span>{busyItemId === item.id ? 'Running...' : item.status === 'COMPLETED' ? 'Re-verify' : 'Execute'}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Retrieved Source Log & Verification Table */}

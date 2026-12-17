@@ -2,6 +2,7 @@ import type {
   AgentRun,
   AuditLogEntry,
   ChatMessage,
+  ChatSession,
   CreatorProfile,
   CuriosityQuestion,
   EvaluationRun,
@@ -36,12 +37,38 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   getSnapshot: () => request<SystemSnapshot>('/api/snapshot'),
 
-  // Chat / Consciousness Interface
-  getChat: () => request<{ messages: ChatMessage[] }>('/api/chat'),
-  sendChat: (message: string) =>
-    request<{ userMessage: ChatMessage; reply: ChatMessage }>('/api/chat', {
+  // Chat Sessions & Consciousness Interface
+  listChatSessions: () => request<{ sessions: ChatSession[] }>('/api/chat/sessions'),
+  createChatSession: (payload?: { title?: string; autoResearch?: boolean }) =>
+    request<{ session: ChatSession }>('/api/chat/sessions', {
       method: 'POST',
-      body: JSON.stringify({ message }),
+      body: JSON.stringify(payload ?? {}),
+    }),
+  updateChatSession: (id: string, patch: { title?: string; autoResearch?: boolean }) =>
+    request<{ session: ChatSession }>(`/api/chat/sessions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteChatSession: (id: string) =>
+    request<{ ok: boolean; sessions: ChatSession[] }>(`/api/chat/sessions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  getChatSessionMessages: (id: string) =>
+    request<{ session: ChatSession; messages: ChatMessage[] }>(`/api/chat/sessions/${encodeURIComponent(id)}/messages`),
+  sendChatSessionMessage: (id: string, message: string, autoResearch?: boolean) =>
+    request<{ session: ChatSession; userMessage: ChatMessage; reply: ChatMessage }>(
+      `/api/chat/sessions/${encodeURIComponent(id)}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ message, autoResearch }),
+      }
+    ),
+  getChat: (sessionId?: string) =>
+    request<{ messages: ChatMessage[] }>(`/api/chat${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
+  sendChat: (message: string, options?: { sessionId?: string; autoResearch?: boolean }) =>
+    request<{ session: ChatSession; userMessage: ChatMessage; reply: ChatMessage }>('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message, ...options }),
     }),
 
   // Knowledge, Graph, Memory
@@ -79,7 +106,16 @@ export const api = {
     request<{ question: CuriosityQuestion }>('/api/curiosity', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Internet Research
-  getResearch: () => request<{ queue: ResearchQueueItem[]; sources: ResearchSourceRecord[] }>('/api/research'),
+  getResearch: () =>
+    request<{
+      queue: ResearchQueueItem[];
+      sources: ResearchSourceRecord[];
+      rateLimits?: { host: string; retryInSec: number; consecutive429s: number }[];
+    }>('/api/research'),
+  cleanupResearchQueue: () =>
+    request<{ removedDuplicates: number; removedInvalid: number; removedCuriosity: number }>('/api/research/cleanup', {
+      method: 'POST',
+    }),
   queueResearch: (payload: { topic: string; targetUrl?: string | null; reason?: string; priority?: number }) =>
     request<{ item: ResearchQueueItem }>('/api/research/queue', { method: 'POST', body: JSON.stringify(payload) }),
   runResearch: (payload: { topic: string; targetUrl?: string | null; queueItemId?: string | null }) =>

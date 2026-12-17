@@ -6,6 +6,7 @@ import type {
   AgentRun,
   AuditLogEntry,
   ChatMessage,
+  ChatSession,
   CreatorProfile,
   CuriosityQuestion,
   EvaluationRun,
@@ -24,6 +25,7 @@ import type {
   VocabularyEntry,
 } from '../src/core/types';
 import { sanitizeFtsQuery } from '../src/core/security';
+import { isValidResearchTopic, normalizeConceptKey } from '../src/core/researchHelpers';
 
 export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
   sandboxTimeoutMs: 300,
@@ -57,7 +59,10 @@ export class ElyonDatabase {
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.createSchema();
+    this.migrateChatSchema();
     this.ensureFirstBoot();
+    this.ensureDefaultChatSession();
+    this.cleanupResearchQueueAndCuriosity(true);
   }
 
   private createSchema(): void {
@@ -191,8 +196,18 @@ export class ElyonDatabase {
         note TEXT
       );
 
+      CREATE TABLE IF NOT EXISTS chat_sessions (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        auto_research INTEGER NOT NULL DEFAULT 1,
+        last_topic TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS chat_messages (
         id TEXT PRIMARY KEY,
+        session_id TEXT,
         role TEXT NOT NULL,
         content TEXT NOT NULL,
         epistemic_status TEXT NOT NULL,
@@ -202,6 +217,7 @@ export class ElyonDatabase {
         suggested_directions TEXT NOT NULL,
         created_task_topic TEXT,
         executed_skill_name TEXT,
+        command_used TEXT,
         created_at TEXT NOT NULL
       );
 
@@ -304,6 +320,41 @@ export class ElyonDatabase {
         created_at TEXT NOT NULL
       );
     `);
+  }
+
+  private migrateChatSchema(): void {
+    const cols = this.db.prepare('PRAGMA table_info(chat_messages)').all() as { name: string }[];
+    const colNames = new Set(cols.map((c) => c.name));
+    if (!colNames.has('session_id')) {
+      this.db.exec('ALTER TABLE chat_messages ADD COLUMN session_id TEXT;');
+    }
+    if (!colNames.has('command_used')) {
+      this.db.exec('ALTER TABLE chat_messages ADD COLUMN command_used TEXT;');
+    }
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id, created_at);');
+  }
+
+  public ensureDefaultChatSession(): ChatSession {
+    const existing = this.db
+      .prepare('SELECT id FROM chat_sessions ORDER BY created_at ASC LIMIT 1')
+      .get() as { id: string } | undefined;
+
+    let defaultId: string;
+    if (existing) {
+      defaultId = existing.id;
+    } else {
+      const now = new Date().toISOString();
+      defaultId = 'ses_primary';
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO chat_sessions (id, title, auto_research, last_topic, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .run(defaultId, 'Primary Dialogue', 1, null, now, now);
+    }
+
+    this.db.prepare('UPDATE chat_messages SET session_id = ? WHERE session_id IS NULL').run(defaultId);
+    return this.getChatSession(defaultId)!;
   }
 
   public getKv<T>(key: string): T | null {
@@ -556,8 +607,10 @@ export class ElyonDatabase {
       });
     }
 
-    // Initial greeting message from ELYON in Consciousness Interface
+    // Initial primary chat session and greeting message from ELYON
+    const primarySession = this.ensureDefaultChatSession();
     this.addChatMessage({
+      sessionId: primarySession.id,
       role: 'elyon',
       content:
         'First boot sequence completed. I am ELYON, created by Aman Verma. I am currently at Stage 0 (Birth) with only my two foundational identity records and zero preloaded world facts. My initial objective is to understand my environment, the meaning of information, how knowledge is acquired, and how learning works. You may ask me a question, teach me directly, or launch a public research cycle.',
@@ -572,6 +625,7 @@ export class ElyonDatabase {
       suggestedDirections: ['Research "Information"', 'Research "Knowledge"', 'Research "Learning"', 'Teach ELYON a concept'],
       createdTaskTopic: null,
       executedSkillName: null,
+      commandUsed: null,
     });
 
     this.addAuditLog('FIRST_BOOT_COMPLETE', 'SYSTEM', 'INFO', 'ELYON initialized at Stage 0 (Birth) with 2 foundational identity facts.');
@@ -590,6 +644,7 @@ export class ElyonDatabase {
       'research_queue',
       'research_sources',
       'chat_messages',
+      'chat_sessions',
       'skills',
       'agent_runs',
       'experiments',
@@ -1041,10 +1096,23 @@ export class ElyonDatabase {
     missingKnowledge: string;
     priority: number;
   }): CuriosityQuestion {
+    const cleanQuestion = input.question.trim();
+    const cleanTopic = input.topic.trim();
+    const topicKey = normalizeConceptKey(cleanTopic);
+
     const existing = this.db
       .prepare('SELECT * FROM curiosity_questions WHERE lower(question) = lower(?) LIMIT 1')
-      .get(input.question.trim()) as Record<string, unknown> | undefined;
+      .get(cleanQuestion) as Record<string, unknown> | undefined;
     if (existing) return this.mapCuriosityRow(existing);
+
+    // Also deduplicate by normalized topic so "Computers" and "Computer" don't duplicate
+    if (topicKey) {
+      const recent = this.db
+        .prepare('SELECT * FROM curiosity_questions ORDER BY created_at DESC LIMIT 200')
+        .all() as Record<string, unknown>[];
+      const sameTopic = recent.find((r) => normalizeConceptKey(String(r.topic)) === topicKey);
+      if (sameTopic) return this.mapCuriosityRow(sameTopic);
+    }
 
     const id = newId('cur');
     const now = new Date().toISOString();
@@ -1105,10 +1173,25 @@ export class ElyonDatabase {
     reason: string;
     priority: number;
   }): ResearchQueueItem {
-    const existing = this.db
-      .prepare("SELECT * FROM research_queue WHERE lower(topic) = lower(?) AND status = 'PENDING' LIMIT 1")
-      .get(input.topic.trim()) as Record<string, unknown> | undefined;
-    if (existing) return this.mapQueueRow(existing);
+    const cleanTopic = input.topic.trim();
+    const cleanUrl = input.targetUrl ? input.targetUrl.trim() : null;
+    const topicKey = normalizeConceptKey(cleanTopic);
+
+    // Deduplicate across all queue items by normalized topic + targetUrl so we never spawn duplicate rows
+    const allItems = this.db
+      .prepare('SELECT * FROM research_queue ORDER BY created_at DESC LIMIT 300')
+      .all() as Record<string, unknown>[];
+    const match = allItems.find((row) => {
+      const rowUrl = row.target_url ? String(row.target_url).trim() : null;
+      if (cleanUrl || rowUrl) {
+        return rowUrl === cleanUrl && normalizeConceptKey(String(row.topic)) === topicKey;
+      }
+      return topicKey.length > 0 && normalizeConceptKey(String(row.topic)) === topicKey;
+    });
+
+    if (match) {
+      return this.mapQueueRow(match);
+    }
 
     const id = newId('rq');
     const now = new Date().toISOString();
@@ -1118,9 +1201,107 @@ export class ElyonDatabase {
          (id, topic, target_url, reason, priority, status, sources_checked, facts_extracted, conflicts_found, limitation_note, created_at, completed_at)
          VALUES (?, ?, ?, ?, ?, 'PENDING', 0, 0, 0, NULL, ?, NULL)`
       )
-      .run(id, input.topic.trim(), input.targetUrl, input.reason, input.priority, now);
+      .run(id, cleanTopic, cleanUrl, input.reason, input.priority, now);
 
     return this.mapQueueRow(this.db.prepare('SELECT * FROM research_queue WHERE id = ?').get(id) as Record<string, unknown>);
+  }
+
+  /**
+   * Deduplicates research_queue rows by normalized topic (keeping COMPLETED / highest-fact rows)
+   * and prunes invalid stopword or fabricated "X principles" blocked/pending entries.
+   */
+  public cleanupResearchQueueAndCuriosity(silent = false): {
+    removedDuplicates: number;
+    removedInvalid: number;
+    removedCuriosity: number;
+  } {
+    const rows = this.db
+      .prepare('SELECT * FROM research_queue ORDER BY created_at DESC')
+      .all() as Record<string, unknown>[];
+
+    const statusRank: Record<string, number> = {
+      COMPLETED: 4,
+      RUNNING: 3,
+      PENDING: 2,
+      BLOCKED: 1,
+      FAILED: 0,
+    };
+
+    const bestByKey = new Map<string, Record<string, unknown>>();
+    const toDeleteQueue = new Set<string>();
+    let removedDuplicates = 0;
+    let removedInvalid = 0;
+
+    for (const row of rows) {
+      const id = String(row.id);
+      const topic = String(row.topic ?? '');
+      const status = String(row.status ?? 'PENDING');
+      const targetUrl = row.target_url ? String(row.target_url).trim() : '';
+
+      // Prune blocked/pending noise topics (stopwords like "Whether", "Across", or fabricated "Ability principles")
+      if (!targetUrl && status !== 'COMPLETED' && !isValidResearchTopic(topic)) {
+        toDeleteQueue.add(id);
+        removedInvalid++;
+        continue;
+      }
+
+      const key = `${normalizeConceptKey(topic) || topic.toLowerCase()}|${targetUrl}`;
+      const prev = bestByKey.get(key);
+      if (!prev) {
+        bestByKey.set(key, row);
+        continue;
+      }
+
+      const curScore = (statusRank[status] ?? 0) * 100 + Number(row.facts_extracted ?? 0);
+      const prevScore =
+        (statusRank[String(prev.status ?? 'PENDING')] ?? 0) * 100 + Number(prev.facts_extracted ?? 0);
+
+      if (curScore > prevScore) {
+        toDeleteQueue.add(String(prev.id));
+        bestByKey.set(key, row);
+      } else {
+        toDeleteQueue.add(id);
+      }
+      removedDuplicates++;
+    }
+
+    if (toDeleteQueue.size > 0) {
+      const delStmt = this.db.prepare('DELETE FROM research_queue WHERE id = ?');
+      const unlinkStmt = this.db.prepare('UPDATE research_sources SET queue_item_id = NULL WHERE queue_item_id = ?');
+      for (const id of toDeleteQueue) {
+        unlinkStmt.run(id);
+        delStmt.run(id);
+      }
+    }
+
+    // Also prune invalid stopword/fabricated curiosity questions that are still QUEUED or BLOCKED
+    const curRows = this.db
+      .prepare("SELECT * FROM curiosity_questions WHERE status IN ('QUEUED', 'BLOCKED')")
+      .all() as Record<string, unknown>[];
+    let removedCuriosity = 0;
+    const seenCurKeys = new Set<string>();
+    const delCurStmt = this.db.prepare('DELETE FROM curiosity_questions WHERE id = ?');
+    for (const row of curRows) {
+      const topic = String(row.topic ?? '');
+      const key = normalizeConceptKey(topic);
+      if (!isValidResearchTopic(topic) || (key && seenCurKeys.has(key))) {
+        delCurStmt.run(String(row.id));
+        removedCuriosity++;
+      } else if (key) {
+        seenCurKeys.add(key);
+      }
+    }
+
+    if (!silent && (removedDuplicates > 0 || removedInvalid > 0 || removedCuriosity > 0)) {
+      this.addAuditLog(
+        'RESEARCH_QUEUE_CLEANED',
+        'CREATOR',
+        'INFO',
+        `Cleaned research queue: removed ${removedDuplicates} duplicate(s), ${removedInvalid} invalid/noisy queue item(s), and ${removedCuriosity} noisy curiosity question(s).`
+      );
+    }
+
+    return { removedDuplicates, removedInvalid, removedCuriosity };
   }
 
   public updateResearchQueueItem(
@@ -1218,19 +1399,96 @@ export class ElyonDatabase {
     }));
   }
 
-  // --- Chat Messages ---
+  // --- Chat Sessions & Messages ---
+
+  private mapChatSessionRow(r: Record<string, unknown>): ChatSession {
+    const id = String(r.id);
+    const countRow = this.db
+      .prepare('SELECT COUNT(*) as c FROM chat_messages WHERE session_id = ?')
+      .get(id) as { c: number } | undefined;
+    const latestRow = this.db
+      .prepare('SELECT content FROM chat_messages WHERE session_id = ? ORDER BY created_at DESC LIMIT 1')
+      .get(id) as { content: string } | undefined;
+
+    return {
+      id,
+      title: String(r.title),
+      autoResearch: Number(r.auto_research ?? 1) === 1,
+      lastTopic: r.last_topic ? String(r.last_topic) : null,
+      messageCount: Number(countRow?.c ?? 0),
+      lastMessagePreview: latestRow?.content ? String(latestRow.content).replace(/\s+/g, ' ').slice(0, 96) : null,
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    };
+  }
+
+  public listChatSessions(): ChatSession[] {
+    this.ensureDefaultChatSession();
+    const rows = this.db
+      .prepare('SELECT * FROM chat_sessions ORDER BY updated_at DESC, created_at DESC')
+      .all() as Record<string, unknown>[];
+    return rows.map((r) => this.mapChatSessionRow(r));
+  }
+
+  public getChatSession(id: string): ChatSession | null {
+    const row = this.db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    return row ? this.mapChatSessionRow(row) : null;
+  }
+
+  public createChatSession(title = 'New Chat', autoResearch = true): ChatSession {
+    const id = newId('ses');
+    const now = new Date().toISOString();
+    const cleanTitle = title.trim().slice(0, 80) || 'New Chat';
+    this.db
+      .prepare(
+        `INSERT INTO chat_sessions (id, title, auto_research, last_topic, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, cleanTitle, autoResearch ? 1 : 0, null, now, now);
+    return this.getChatSession(id)!;
+  }
+
+  public updateChatSession(
+    id: string,
+    patch: { title?: string; autoResearch?: boolean; lastTopic?: string | null }
+  ): ChatSession | null {
+    const existing = this.getChatSession(id);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    const nextTitle = typeof patch.title === 'string' && patch.title.trim() ? patch.title.trim().slice(0, 80) : existing.title;
+    const nextAuto = typeof patch.autoResearch === 'boolean' ? (patch.autoResearch ? 1 : 0) : existing.autoResearch ? 1 : 0;
+    const nextTopic = patch.lastTopic !== undefined ? patch.lastTopic : existing.lastTopic;
+
+    this.db
+      .prepare(
+        `UPDATE chat_sessions
+         SET title = ?, auto_research = ?, last_topic = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(nextTitle, nextAuto, nextTopic, now, id);
+    return this.getChatSession(id);
+  }
+
+  public deleteChatSession(id: string): ChatSession[] {
+    this.db.prepare('DELETE FROM chat_messages WHERE session_id = ?').run(id);
+    this.db.prepare('DELETE FROM chat_sessions WHERE id = ?').run(id);
+    this.ensureDefaultChatSession();
+    return this.listChatSessions();
+  }
 
   public addChatMessage(input: Omit<ChatMessage, 'id' | 'createdAt'>): ChatMessage {
     const id = newId('msg');
     const now = new Date().toISOString();
+    const sessionId = input.sessionId || this.ensureDefaultChatSession().id;
     this.db
       .prepare(
         `INSERT INTO chat_messages
-         (id, role, content, epistemic_status, confidence, sources, reasoning_trace, suggested_directions, created_task_topic, executed_skill_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, session_id, role, content, epistemic_status, confidence, sources, reasoning_trace, suggested_directions, created_task_topic, executed_skill_name, command_used, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
+        sessionId,
         input.role,
         input.content,
         input.epistemicStatus,
@@ -1240,15 +1498,21 @@ export class ElyonDatabase {
         JSON.stringify(input.suggestedDirections),
         input.createdTaskTopic ?? null,
         input.executedSkillName ?? null,
+        input.commandUsed ?? null,
         now
       );
-    return { ...input, id, createdAt: now };
+    this.db.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, sessionId);
+    return { ...input, sessionId, id, createdAt: now };
   }
 
-  public listChatMessages(limit = 100): ChatMessage[] {
-    const rows = this.db.prepare('SELECT * FROM chat_messages ORDER BY created_at ASC LIMIT ?').all(limit) as Record<string, unknown>[];
+  public listChatMessages(limit = 100, sessionId?: string): ChatMessage[] {
+    const targetSessionId = sessionId || this.ensureDefaultChatSession().id;
+    const rows = this.db
+      .prepare('SELECT * FROM chat_messages WHERE session_id = ? ORDER BY created_at ASC LIMIT ?')
+      .all(targetSessionId, limit) as Record<string, unknown>[];
     return rows.map((r) => ({
       id: String(r.id),
+      sessionId: r.session_id ? String(r.session_id) : targetSessionId,
       role: String(r.role) as ChatMessage['role'],
       content: String(r.content),
       epistemicStatus: String(r.epistemic_status) as ChatMessage['epistemicStatus'],
@@ -1258,6 +1522,7 @@ export class ElyonDatabase {
       suggestedDirections: JSON.parse(String(r.suggested_directions || '[]')),
       createdTaskTopic: r.created_task_topic ? String(r.created_task_topic) : null,
       executedSkillName: r.executed_skill_name ? String(r.executed_skill_name) : null,
+      commandUsed: r.command_used ? String(r.command_used) : null,
       createdAt: String(r.created_at),
     }));
   }

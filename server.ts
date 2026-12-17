@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createServer as createViteServer } from 'vite';
 import { ElyonDatabase, newId } from './server/db';
 import { ElyonEngine } from './server/engine';
-import { executePublicResearch } from './server/research';
+import { executePublicResearch, getHostRateLimitStatus } from './server/research';
 import { runSkillInSandbox, SKILL_BLUEPRINTS } from './server/sandbox';
 import type { CreatorProfile, SecurityPolicy, VisualObservation } from './src/core/types';
 
@@ -24,9 +24,71 @@ async function startServer() {
     }
   });
 
-  // --- Consciousness Interface (Conversation) ---
-  app.get('/api/chat', (_req, res) => {
-    res.json({ messages: db.listChatMessages(120) });
+  // --- Chat Sessions & Consciousness Interface (Conversation) ---
+  app.get('/api/chat/sessions', (_req, res) => {
+    res.json({ sessions: db.listChatSessions() });
+  });
+
+  app.post('/api/chat/sessions', (req, res) => {
+    const title = typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim() : 'New Chat';
+    const autoResearch = typeof req.body?.autoResearch === 'boolean' ? req.body.autoResearch : true;
+    const session = db.createChatSession(title, autoResearch);
+    res.json({ session });
+  });
+
+  app.patch('/api/chat/sessions/:id', (req, res) => {
+    const updated = db.updateChatSession(req.params.id, {
+      title: typeof req.body?.title === 'string' ? req.body.title : undefined,
+      autoResearch: typeof req.body?.autoResearch === 'boolean' ? req.body.autoResearch : undefined,
+    });
+    if (!updated) {
+      res.status(404).json({ error: 'Chat thread not found.' });
+      return;
+    }
+    res.json({ session: updated });
+  });
+
+  app.delete('/api/chat/sessions/:id', (req, res) => {
+    const sessions = db.deleteChatSession(req.params.id);
+    res.json({ ok: true, sessions });
+  });
+
+  app.get('/api/chat/sessions/:id/messages', (req, res) => {
+    const session = db.getChatSession(req.params.id);
+    if (!session) {
+      res.status(404).json({ error: 'Chat thread not found.' });
+      return;
+    }
+    res.json({ session, messages: db.listChatMessages(160, session.id) });
+  });
+
+  app.post('/api/chat/sessions/:id/messages', async (req, res) => {
+    try {
+      const session = db.getChatSession(req.params.id);
+      if (!session) {
+        res.status(404).json({ error: 'Chat thread not found.' });
+        return;
+      }
+      const message = typeof req.body?.message === 'string' ? req.body.message : '';
+      if (!message.trim()) {
+        res.status(400).json({ error: 'Message text is required.' });
+        return;
+      }
+      const autoResearch =
+        typeof req.body?.autoResearch === 'boolean' ? req.body.autoResearch : session.autoResearch;
+      const result = await engine.handleConversation(message, {
+        sessionId: session.id,
+        autoResearch,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get('/api/chat', (req, res) => {
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    res.json({ messages: db.listChatMessages(120, sessionId) });
   });
 
   app.post('/api/chat', async (req, res) => {
@@ -36,7 +98,9 @@ async function startServer() {
         res.status(400).json({ error: 'Message text is required.' });
         return;
       }
-      const result = await engine.handleConversation(message);
+      const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : undefined;
+      const autoResearch = typeof req.body?.autoResearch === 'boolean' ? req.body.autoResearch : undefined;
+      const result = await engine.handleConversation(message, { sessionId, autoResearch });
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
@@ -177,9 +241,15 @@ async function startServer() {
   // --- Internet Research Subsystem (Phase 2) ---
   app.get('/api/research', (_req, res) => {
     res.json({
-      queue: db.listResearchQueue(80),
+      queue: db.listResearchQueue(100),
       sources: db.listResearchSources(100),
+      rateLimits: getHostRateLimitStatus(),
     });
+  });
+
+  app.post('/api/research/cleanup', (_req, res) => {
+    const result = db.cleanupResearchQueueAndCuriosity(false);
+    res.json(result);
   });
 
   app.post('/api/research/queue', (req, res) => {

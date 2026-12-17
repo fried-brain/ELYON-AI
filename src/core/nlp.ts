@@ -10,6 +10,13 @@ const ENGLISH_STOPWORDS = new Set([
   'too', 'very', 'just', 'about', 'into', 'over', 'after', 'before', 'between', 'under',
   'again', 'further', 'then', 'once', 'here', 'there', 'all', 'any', 'both', 'each', 'few',
   'more', 'most', 'other', 'some', 'such', 'only', 'own', 'same', 'also', 'during', 'through',
+  'whether', 'across', 'although', 'though', 'whereas', 'however', 'therefore', 'thus', 'hence',
+  'within', 'without', 'among', 'along', 'around', 'toward', 'towards', 'against', 'behind',
+  'beyond', 'despite', 'except', 'inside', 'outside', 'since', 'until', 'upon', 'while',
+  'either', 'neither', 'unless', 'because', 'above', 'below', 'already', 'still', 'even',
+  'rather', 'almost', 'nearly', 'often', 'usually', 'sometimes', 'always', 'never', 'another',
+  'various', 'several', 'certain', 'many', 'much', 'every', 'well', 'used', 'using', 'based',
+  'known', 'called', 'often', 'including', 'includes', 'include', 'related', 'between',
 ]);
 
 const HINDI_STOPWORDS = new Set([

@@ -164,8 +164,28 @@ export interface ResearchSourceRecord {
   note: string | null;
 }
 
+export interface ChatSession {
+  id: string;
+  title: string;
+  autoResearch: boolean;
+  lastTopic: string | null;
+  messageCount: number;
+  lastMessagePreview: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SlashCommandDef {
+  command: string;
+  syntax: string;
+  description: string;
+  example: string;
+  insertText: string;
+}
+
 export interface ChatMessage {
   id: string;
+  sessionId?: string;
   role: 'creator' | 'elyon';
   content: string;
   epistemicStatus: EpistemicStatus;
@@ -175,6 +195,7 @@ export interface ChatMessage {
   suggestedDirections: string[];
   createdTaskTopic?: string | null;
   executedSkillName?: string | null;
+  commandUsed?: string | null;
   createdAt: string;
 }
 
