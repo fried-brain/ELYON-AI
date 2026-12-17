@@ -1,0 +1,8 @@
+{
+  "name": "ELYON — Autonomous Developmental AI Laboratory",
+  "description": "An experimental developmental artificial intelligence system that begins with minimal identity records and progressively acquires knowledge, skills, memory, and reasoning capabilities through local algorithms and public research.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

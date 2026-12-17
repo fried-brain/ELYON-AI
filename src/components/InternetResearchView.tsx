@@ -1,0 +1,290 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../api';
+import type { ResearchQueueItem, ResearchSourceRecord } from '../core/types';
+import { ExternalLink, Globe, Play, Plus, ShieldCheck } from 'lucide-react';
+
+interface InternetResearchViewProps {
+  onDataChanged: () => void;
+}
+
+export function InternetResearchView({ onDataChanged }: InternetResearchViewProps) {
+  const [queue, setQueue] = useState<ResearchQueueItem[]>([]);
+  const [sources, setSources] = useState<ResearchSourceRecord[]>([]);
+  const [topic, setTopic] = useState('');
+  const [targetUrl, setTargetUrl] = useState('');
+  const [running, setRunning] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    const res = await api.getResearch();
+    setQueue(res.queue);
+    setSources(res.sources);
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleResearchNow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!topic.trim() && !targetUrl.trim()) return;
+    setRunning(true);
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.runResearch({
+        topic: topic.trim() || targetUrl.trim(),
+        targetUrl: targetUrl.trim() || null,
+      });
+      setTopic('');
+      setTargetUrl('');
+      setBanner(
+        res.recordsCreated.length > 0
+          ? `Acquired "${res.recordsCreated[0].concept}" (${res.recordsCreated[0].epistemicStatus}) from ${res.sourcesChecked.length} public source(s), +${res.edgesAdded} graph edges, +${res.vocabularyLearned} vocabulary terms.`
+          : `Research finished with limitation: ${res.limitationNote ?? 'No accessible public content retrieved.'}`
+      );
+      await load();
+      onDataChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const handleQueueOnly = async () => {
+    if (!topic.trim() && !targetUrl.trim()) return;
+    setError(null);
+    try {
+      await api.queueResearch({
+        topic: topic.trim() || targetUrl.trim(),
+        targetUrl: targetUrl.trim() || null,
+        reason: 'Queued by Creator Aman Verma for public research.',
+      });
+      setTopic('');
+      setTargetUrl('');
+      setBanner('Topic added to Research Queue.');
+      await load();
+      onDataChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const handleRunQueueItem = async (item: ResearchQueueItem) => {
+    setBusyItemId(item.id);
+    setError(null);
+    setBanner(null);
+    try {
+      const res = await api.runResearch({
+        topic: item.topic,
+        targetUrl: item.targetUrl,
+        queueItemId: item.id,
+      });
+      setBanner(
+        res.recordsCreated.length > 0
+          ? `Completed "${item.topic}": ${res.sourcesChecked.length} sources checked, ${res.recordsCreated.length} knowledge record(s) stored.`
+          : `Queue item "${item.topic}" recorded limitation: ${res.limitationNote ?? 'Blocked or empty.'}`
+      );
+      await load();
+      onDataChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyItemId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Direct Public Research & HTML Parser Launcher */}
+      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-6 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-slate-100">
+              Public Internet Research & Source Verification
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Zero API keys. Queries Wikipedia, Wikidata, OpenAlex, or any permitted public URL via local HTML parser with SSRF & robots.txt enforcement.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400 whitespace-nowrap">
+            <ShieldCheck className="w-4 h-4" />
+            <span>robots.txt & SSRF Guard Active</span>
+          </div>
+        </div>
+
+        <form onSubmit={handleResearchNow} className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="md:col-span-4">
+            <label htmlFor="research-topic" className="block text-xs text-slate-400 mb-1">
+              Research Topic
+            </label>
+            <input
+              id="research-topic"
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="e.g. Solar System, DNA, Gravity"
+              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
+            />
+          </div>
+          <div className="md:col-span-5">
+            <label htmlFor="research-url" className="block text-xs text-slate-400 mb-1">
+              Optional Direct Public URL (HTML Parser)
+            </label>
+            <input
+              id="research-url"
+              type="url"
+              value={targetUrl}
+              onChange={(e) => setTargetUrl(e.target.value)}
+              placeholder="https://en.wikipedia.org/wiki/Information (optional)"
+              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
+            />
+          </div>
+          <div className="md:col-span-3 flex items-end gap-2">
+            <button
+              type="submit"
+              disabled={running || (!topic.trim() && !targetUrl.trim())}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-50 whitespace-nowrap"
+            >
+              <Globe className="w-4 h-4" />
+              <span>{running ? 'Fetching...' : 'Research Now'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleQueueOnly()}
+              disabled={!topic.trim() && !targetUrl.trim()}
+              aria-label="Add to queue"
+              className="inline-flex items-center justify-center p-2 rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 disabled:opacity-40"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+        </form>
+
+        {(banner || error) && (
+          <div
+            className={`p-3 rounded-md border text-xs ${
+              error
+                ? 'border-rose-800/80 bg-rose-950/30 text-rose-300'
+                : 'border-sky-800/70 bg-sky-950/25 text-sky-200'
+            }`}
+          >
+            {error ?? banner}
+          </div>
+        )}
+      </section>
+
+      {/* Research Queue */}
+      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-3">
+        <h3 className="font-display text-base font-semibold text-slate-100">
+          Autonomous Research Queue ({queue.length})
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-800 text-slate-400 font-mono">
+              <tr>
+                <th className="py-2 pr-4">Topic / URL</th>
+                <th className="py-2 pr-4">Status</th>
+                <th className="py-2 pr-4 text-right">Sources</th>
+                <th className="py-2 pr-4 text-right">Facts</th>
+                <th className="py-2 pr-4 text-right">Conflicts</th>
+                <th className="py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {queue.map((item) => (
+                <tr key={item.id} className="hover:bg-slate-800/25">
+                  <td className="py-3 pr-4">
+                    <div className="font-medium text-slate-100">{item.topic}</div>
+                    <div className="text-slate-500 line-clamp-1">{item.targetUrl ?? item.reason}</div>
+                    {item.limitationNote && <div className="text-amber-400 mt-0.5">{item.limitationNote}</div>}
+                  </td>
+                  <td className="py-3 pr-4 font-mono">
+                    <span
+                      className={
+                        item.status === 'COMPLETED'
+                          ? 'text-emerald-400'
+                          : item.status === 'BLOCKED' || item.status === 'FAILED'
+                          ? 'text-rose-400'
+                          : 'text-sky-400'
+                      }
+                    >
+                      {item.status}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.sourcesChecked}</td>
+                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.factsExtracted}</td>
+                  <td className="py-3 pr-4 text-right font-mono tabular-nums text-slate-300">{item.conflictsFound}</td>
+                  <td className="py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void handleRunQueueItem(item)}
+                      disabled={busyItemId === item.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-700 text-slate-200 hover:border-sky-500 hover:text-sky-300 disabled:opacity-40 whitespace-nowrap"
+                    >
+                      <Play className="w-3 h-3" />
+                      <span>{busyItemId === item.id ? 'Running...' : item.status === 'COMPLETED' ? 'Re-verify' : 'Execute'}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Retrieved Source Log & Verification Table */}
+      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-3">
+        <div>
+          <h3 className="font-display text-base font-semibold text-slate-100">
+            Retrieved Public Sources & Verification Log ({sources.length})
+          </h3>
+          <p className="text-xs text-slate-400">
+            Every HTTP retrieval, robots.txt block, citation count, and reliability score is recorded transparently.
+          </p>
+        </div>
+
+        {sources.length === 0 ? (
+          <p className="py-4 text-sm text-slate-400">
+            No external web sources have been retrieved yet. Execute any topic in the Research Queue above to fetch live public resources.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-800/70">
+            {sources.map((src) => (
+              <div key={src.id} className="py-3 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-medium text-slate-100 truncate">{src.title}</span>
+                    {(src.url.startsWith('https://') || src.url.startsWith('http://')) && (
+                      <a
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300 shrink-0"
+                      >
+                        <span>{src.domain}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 font-mono text-xs tabular-nums shrink-0">
+                    <span className={src.status === 'SUCCESS' ? 'text-emerald-400' : 'text-rose-400'}>
+                      {src.status} {src.httpStatus ? `(${src.httpStatus})` : ''}
+                    </span>
+                    <span className="text-slate-400">Rel {Math.round(src.reliabilityScore * 100)}%</span>
+                    <span className="text-slate-500">{new Date(src.retrievedAt).toLocaleTimeString()}</span>
+                  </div>
+                </div>
+                {src.excerpt && <p className="text-xs text-slate-300 line-clamp-2">{src.excerpt}</p>}
+                {src.note && <p className="text-xs text-amber-400">{src.note}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
