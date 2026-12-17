@@ -118,11 +118,13 @@ export function KnowledgeGraphView() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 border border-slate-800 bg-[#0F141E] rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <section className="lg:col-span-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-100">Dynamic Knowledge Graph</h2>
-              <p className="text-xs text-slate-400 font-mono tabular-nums">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                Dynamic Knowledge Graph
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                 {nodes.length} displayed nodes · {visibleEdges.length} relationships (total {edges.length} in SQLite)
               </p>
             </div>
@@ -134,14 +136,14 @@ export function KnowledgeGraphView() {
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter concepts..."
                 aria-label="Filter graph concepts"
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md pl-9 pr-3 py-1.5 text-xs text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
               />
             </div>
           </div>
 
-          <div className="bg-[#090C12] p-2">
+          <div className="bg-slate-50 dark:bg-[#090C12] p-2">
             {loading ? (
-              <div className="h-[520px] flex items-center justify-center text-sm text-slate-400">
+              <div className="h-[520px] flex items-center justify-center text-sm text-slate-600 dark:text-slate-400">
                 Loading Knowledge Graph from SQLite...
               </div>
             ) : (
@@ -153,10 +155,26 @@ export function KnowledgeGraphView() {
                 data-testid="knowledge-graph-svg"
               >
                 {[130, 260, 390].map((y) => (
-                  <line key={`hy-${y}`} x1={0} y1={y} x2={840} y2={y} stroke="#111827" strokeWidth="1" />
+                  <line
+                    key={`hy-${y}`}
+                    x1={0}
+                    y1={y}
+                    x2={840}
+                    y2={y}
+                    className="stroke-slate-200/80 dark:stroke-slate-900"
+                    strokeWidth="1"
+                  />
                 ))}
                 {[210, 420, 630].map((x) => (
-                  <line key={`vx-${x}`} x1={x} y1={0} x2={x} y2={520} stroke="#111827" strokeWidth="1" />
+                  <line
+                    key={`vx-${x}`}
+                    x1={x}
+                    y1={0}
+                    x2={x}
+                    y2={520}
+                    className="stroke-slate-200/80 dark:stroke-slate-900"
+                    strokeWidth="1"
+                  />
                 ))}
 
                 {/* Edges */}
@@ -178,7 +196,11 @@ export function KnowledgeGraphView() {
                         y1={a.y}
                         x2={b.x}
                         y2={b.y}
-                        stroke={highlighted ? '#38BDF8' : '#1E293B'}
+                        className={
+                          highlighted
+                            ? 'stroke-sky-600 dark:stroke-sky-400'
+                            : 'stroke-slate-300 dark:stroke-slate-800'
+                        }
                         strokeWidth={highlighted ? 1.8 : 1.1}
                       />
                       {highlighted && (
@@ -189,15 +211,14 @@ export function KnowledgeGraphView() {
                             width={labelW}
                             height={15}
                             rx={3}
-                            fill="#090C12"
-                            stroke="#1E293B"
+                            className="fill-white dark:fill-[#090C12] stroke-slate-300 dark:stroke-slate-800"
                             strokeWidth={0.8}
                           />
                           <text
                             x={mx}
                             y={my + 1.5}
                             textAnchor="middle"
-                            fill="#7DD3FC"
+                            className="fill-sky-700 dark:fill-sky-300"
                             fontSize="8.5"
                             fontFamily="IBM Plex Mono, monospace"
                           >
@@ -214,12 +235,12 @@ export function KnowledgeGraphView() {
                   const isSelected = selectedNode?.toLowerCase() === node.name.toLowerCase();
                   const isIdentity = node.record?.sourceType === 'IDENTITY';
                   const fill = isSelected
-                    ? '#38BDF8'
+                    ? '#0284C7'
                     : isIdentity
                     ? '#10B981'
                     : node.record
                     ? '#0EA5E9'
-                    : '#475569';
+                    : '#64748B';
                   const radius = isSelected ? 10 : isIdentity ? 9 : node.record ? 7 : 5;
                   const shortLabel = node.name.length > 22 ? `${node.name.slice(0, 20)}…` : node.name;
                   return (
@@ -233,14 +254,22 @@ export function KnowledgeGraphView() {
                         cy={node.y}
                         r={radius}
                         fill={fill}
-                        stroke={isSelected ? '#E0F2FE' : '#090C12'}
+                        className={
+                          isSelected
+                            ? 'stroke-sky-200 dark:stroke-sky-100'
+                            : 'stroke-slate-50 dark:stroke-[#090C12]'
+                        }
                         strokeWidth={2}
                       />
                       <text
                         x={node.x}
                         y={node.y + radius + 14}
                         textAnchor="middle"
-                        fill={isSelected ? '#F8FAFC' : '#CBD5E1'}
+                        className={
+                          isSelected
+                            ? 'fill-slate-950 dark:fill-slate-50 font-semibold'
+                            : 'fill-slate-700 dark:fill-slate-300'
+                        }
                         fontSize="11"
                         fontFamily="DM Sans, sans-serif"
                       >
@@ -256,10 +285,10 @@ export function KnowledgeGraphView() {
 
         {/* Concept Node Inspector */}
         <aside className="lg:col-span-4 space-y-5">
-          <div className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4">
+          <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4">
             <div>
-              <p className="text-xs font-mono text-slate-400">Concept Inspector</p>
-              <h3 className="mt-1 font-display text-lg font-semibold text-slate-100">
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400">Concept Inspector</p>
+              <h3 className="mt-1 font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
                 {selectedNode ?? 'Select a node'}
               </h3>
             </div>
@@ -268,18 +297,20 @@ export function KnowledgeGraphView() {
               <div className="space-y-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <EpistemicLabel status={selectedRecord.epistemicStatus} confidence={selectedRecord.confidence} />
-                  <span className="font-mono text-xs text-slate-400">{selectedRecord.verificationStatus}</span>
+                  <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                    {selectedRecord.verificationStatus}
+                  </span>
                 </div>
-                <p className="text-slate-300 text-xs leading-relaxed">{selectedRecord.summary}</p>
-                <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
+                <p className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed">{selectedRecord.summary}</p>
+                <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div>
-                    Record ID: <span className="font-mono text-slate-300">{selectedRecord.id}</span>
+                    Record ID: <span className="font-mono text-slate-800 dark:text-slate-300">{selectedRecord.id}</span>
                   </div>
                   <div>
-                    Domain: <span className="text-slate-200">{selectedRecord.domain}</span>
+                    Domain: <span className="text-slate-900 dark:text-slate-200">{selectedRecord.domain}</span>
                   </div>
                   <div>
-                    Source: <span className="text-slate-200">{selectedRecord.source}</span>
+                    Source: <span className="text-slate-900 dark:text-slate-200">{selectedRecord.source}</span>
                   </div>
                   {selectedRecord.sourceUrl && (
                     <div>
@@ -287,7 +318,7 @@ export function KnowledgeGraphView() {
                         href={selectedRecord.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300"
+                        className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300"
                       >
                         <span>Open Source URL</span>
                         <ExternalLink className="w-3 h-3" />
@@ -296,25 +327,25 @@ export function KnowledgeGraphView() {
                   )}
                   <div>
                     Acquired:{' '}
-                    <span className="font-mono text-slate-300">
+                    <span className="font-mono text-slate-800 dark:text-slate-300">
                       {new Date(selectedRecord.acquisitionDate).toLocaleString()}
                     </span>
                   </div>
                 </div>
                 {selectedRecord.contradictions.length > 0 && (
-                  <div className="p-2.5 rounded border border-rose-800/80 bg-rose-950/30 text-xs text-rose-300">
+                  <div className="p-2.5 rounded border border-rose-300 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300">
                     Contradictions: {selectedRecord.contradictions.join(' ')}
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 This node currently appears as an associated concept target. Researching it directly will populate a full Semantic Memory record.
               </p>
             )}
 
-            <div className="pt-3 border-t border-slate-800 space-y-2">
-              <h4 className="text-xs font-medium text-slate-300">
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <h4 className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Connected Relationships ({selectedEdges.length})
               </h4>
               {selectedEdges.length === 0 ? (
@@ -322,7 +353,10 @@ export function KnowledgeGraphView() {
               ) : (
                 <ul className="space-y-1.5 text-xs">
                   {selectedEdges.map((e) => (
-                    <li key={e.id} className="font-mono text-slate-300 flex items-center justify-between gap-2">
+                    <li
+                      key={e.id}
+                      className="font-mono text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2"
+                    >
                       <button
                         type="button"
                         onClick={() =>
@@ -332,7 +366,7 @@ export function KnowledgeGraphView() {
                               : e.sourceConcept
                           )
                         }
-                        className="text-left hover:text-sky-400 truncate"
+                        className="text-left hover:text-sky-700 dark:hover:text-sky-400 truncate"
                       >
                         {e.sourceConcept} —[{e.relation}]→ {e.targetConcept}
                       </button>
@@ -345,15 +379,20 @@ export function KnowledgeGraphView() {
           </div>
 
           {/* Direct Concept Linking Form */}
-          <form onSubmit={handleAddEdge} className="border border-slate-800 bg-[#0F141E] rounded-lg p-4 space-y-2.5">
-            <h4 className="font-display text-sm font-semibold text-slate-100">Link Concepts in SQLite Graph</h4>
+          <form
+            onSubmit={handleAddEdge}
+            className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-4 space-y-2.5"
+          >
+            <h4 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Link Concepts in SQLite Graph
+            </h4>
             <input
               type="text"
               value={srcInput}
               onChange={(e) => setSrcInput(e.target.value)}
               placeholder="Source concept (e.g. Earth)"
               aria-label="Source concept"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
             />
             <input
               type="text"
@@ -361,7 +400,7 @@ export function KnowledgeGraphView() {
               onChange={(e) => setRelInput(e.target.value)}
               placeholder="Relation (e.g. part_of, orbits)"
               aria-label="Relationship predicate"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-xs font-mono text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
             />
             <input
               type="text"
@@ -369,16 +408,16 @@ export function KnowledgeGraphView() {
               onChange={(e) => setTgtInput(e.target.value)}
               placeholder="Target concept (e.g. Solar System)"
               aria-label="Target concept"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
             />
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-100 hover:border-sky-500"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-sky-500"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Relationship Edge</span>
             </button>
-            {notice && <p className="text-xs text-sky-300">{notice}</p>}
+            {notice && <p className="text-xs text-sky-700 dark:text-sky-300">{notice}</p>}
           </form>
         </aside>
       </div>

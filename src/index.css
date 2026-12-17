@@ -6,10 +6,22 @@
     --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --scrollbar-track: #f1f5f9;
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
   }
 
   html {
     font-family: var(--font-body);
+    background-color: #f8fafc;
+    color: #0f172a;
+    color-scheme: light;
+  }
+
+  html.dark {
+    --scrollbar-track: #090c12;
+    --scrollbar-thumb: #1e293b;
+    --scrollbar-thumb-hover: #334155;
     background-color: #090c12;
     color: #f1f5f9;
     color-scheme: dark;
@@ -37,16 +49,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #090c12;
+  background: var(--scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: var(--scrollbar-thumb-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {

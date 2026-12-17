@@ -168,8 +168,8 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
         <div
           className={`p-3 rounded-md border text-xs ${
             error
-              ? 'border-rose-800/80 bg-rose-950/30 text-rose-300'
-              : 'border-sky-800/80 bg-sky-950/30 text-sky-200'
+              ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300'
+              : 'border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
           }`}
         >
           {error ?? notice}
@@ -177,17 +177,17 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
       )}
 
       {/* Synthesize from Blueprints */}
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4">
+      <section className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-100">
-              Autonomous Skill Synthesis & Isolated VM Sandbox
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              Autonomous Skill Synthesis &amp; Isolated VM Sandbox
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Skills start unmastered. Every skill must pass static security validation, 100% of sandbox tests (300ms CPU cap), and Creator approval.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-400 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
             <Shield className="w-3.5 h-3.5" />
             <span>No fs / fetch / process</span>
           </span>
@@ -197,17 +197,20 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
           {blueprints.map((bp) => {
             const exists = skills.some((s) => s.name === bp.name);
             return (
-              <div key={bp.key} className="border border-slate-800 bg-[#0B0F17] rounded-md p-4 flex flex-col justify-between gap-3">
+              <div
+                key={bp.key}
+                className="border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] rounded-md p-4 flex flex-col justify-between gap-3"
+              >
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-100">{bp.name}</h3>
-                  <p className="text-xs text-slate-400 mt-1">{bp.description}</p>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{bp.name}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{bp.description}</p>
                   <p className="text-xs font-mono text-slate-500 mt-2">In: {bp.inputSchema}</p>
                 </div>
                 <button
                   type="button"
                   disabled={exists}
                   onClick={() => void handleSynthesizeBlueprint(bp.key)}
-                  className="w-full py-1.5 px-3 text-xs font-medium rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 disabled:opacity-40"
+                  className="w-full py-1.5 px-3 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500 disabled:opacity-40"
                 >
                   {exists ? 'In Skill Registry' : 'Generate & Sandbox-Test Skill'}
                 </button>
@@ -220,12 +223,12 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
       {/* Skill Registry + Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="lg:col-span-4 space-y-5">
-          <div className="border border-slate-800 bg-[#0F141E] rounded-lg p-4 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-slate-100">
+          <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-4 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
               Skill Registry ({skills.length})
             </h3>
             {skills.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 0 skills created yet. Generate a blueprint skill above or author a custom pure-JS skill below.
               </p>
             ) : (
@@ -237,19 +240,19 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
                       onClick={() => setSelectedId(s.id)}
                       className={`w-full text-left p-3 rounded-md border transition-colors ${
                         selected?.id === s.id
-                          ? 'border-sky-500/70 bg-sky-500/10'
-                          : 'border-slate-800 bg-[#0B0F17] hover:border-slate-700'
+                          ? 'border-sky-500/80 bg-sky-50 dark:bg-sky-500/10'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] hover:border-slate-400 dark:hover:border-slate-700'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-slate-100 truncate">{s.name}</span>
+                        <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{s.name}</span>
                         <span
                           className={`font-mono text-xs shrink-0 ${
                             s.status === 'MASTERED'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : s.status === 'TESTED'
-                              ? 'text-sky-400'
-                              : 'text-amber-400'
+                              ? 'text-sky-700 dark:text-sky-400'
+                              : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {s.status}
@@ -266,15 +269,18 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
           </div>
 
           {/* Author Custom Skill */}
-          <form onSubmit={handleCreateCustom} className="border border-slate-800 bg-[#0F141E] rounded-lg p-4 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-slate-100">Author Custom Skill</h3>
+          <form
+            onSubmit={handleCreateCustom}
+            className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-4 space-y-3"
+          >
+            <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">Author Custom Skill</h3>
             <input
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder="Skill name (e.g. Square Calculator)"
               aria-label="Custom skill name"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
             />
             <input
               type="text"
@@ -282,53 +288,53 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
               onChange={(e) => setCustomDesc(e.target.value)}
               placeholder="Description"
               aria-label="Custom skill description"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
             />
             <textarea
               rows={4}
               value={customCode}
               onChange={(e) => setCustomCode(e.target.value)}
               aria-label="Custom skill JavaScript code"
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md p-2.5 text-xs font-mono text-slate-200"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md p-2.5 text-xs font-mono text-slate-800 dark:text-slate-200"
             />
             <button
               type="submit"
-              className="w-full py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-100 hover:border-sky-500"
+              className="w-full py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-sky-500"
             >
-              Register & Test Custom Skill
+              Register &amp; Test Custom Skill
             </button>
           </form>
         </aside>
 
         {/* Active Skill Workbench */}
-        <section className="lg:col-span-8 border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4">
+        <section className="lg:col-span-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4">
           {!selected ? (
-            <p className="text-sm text-slate-400 py-8 text-center">
+            <p className="text-sm text-slate-600 dark:text-slate-400 py-8 text-center">
               Select a skill from the registry or generate one from a blueprint to inspect, test, approve, and run it in the sandbox.
             </p>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-base font-semibold text-slate-100">
-                    {selected.name} <span className="font-mono text-xs text-slate-400">v{selected.version}</span>
+                  <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                    {selected.name} <span className="font-mono text-xs text-slate-500 dark:text-slate-400">v{selected.version}</span>
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">{selected.description}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{selected.description}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleRunTests()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 whitespace-nowrap"
                   >
                     <TestTube2 className="w-3.5 h-3.5" />
-                    <span>Save & Test</span>
+                    <span>Save &amp; Test</span>
                   </button>
                   {selected.previousVersions.length > 0 && (
                     <button
                       type="button"
                       onClick={() => void handleRollback()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-700 text-slate-300 hover:border-amber-500 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-amber-500 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Rollback</span>
@@ -338,7 +344,7 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
                     <button
                       type="button"
                       onClick={() => void handleApprove()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-500 text-slate-950 hover:bg-emerald-400 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 whitespace-nowrap"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Creator Approve (Master)</span>
@@ -348,7 +354,7 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
               </div>
 
               <div>
-                <label htmlFor="skill-code-editor" className="block text-xs font-mono text-slate-400 mb-1.5">
+                <label htmlFor="skill-code-editor" className="block text-xs font-mono text-slate-600 dark:text-slate-400 mb-1.5">
                   Sandboxed Implementation (Pure JS — function execute(input))
                 </label>
                 <textarea
@@ -356,13 +362,13 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
                   rows={10}
                   value={codeDraft}
                   onChange={(e) => setCodeDraft(e.target.value)}
-                  className="w-full bg-[#090C12] border border-slate-800 rounded-md p-3 text-xs font-mono text-slate-200 leading-relaxed"
+                  className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-800 rounded-md p-3 text-xs font-mono text-slate-800 dark:text-slate-200 leading-relaxed"
                 />
               </div>
 
               {/* Evaluation Test Results */}
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <p className="text-xs font-mono text-slate-400">
+              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-xs font-mono text-slate-600 dark:text-slate-400">
                   Automated Test Suite: {selected.evaluationResults.passed}/{selected.evaluationResults.total} passed (
                   {selected.evaluationResults.accuracy}%)
                 </p>
@@ -370,28 +376,28 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
                   {selected.evaluationResults.details.map((d, i) => (
                     <li
                       key={i}
-                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded border border-slate-800 bg-[#0B0F17]"
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17]"
                     >
-                      <span className={d.passed ? 'text-emerald-400 font-mono' : 'text-rose-400 font-mono'}>
+                      <span className={d.passed ? 'text-emerald-700 dark:text-emerald-400 font-mono' : 'text-rose-700 dark:text-rose-400 font-mono'}>
                         {d.passed ? 'PASS' : 'FAIL'} · {d.name}
                       </span>
-                      <span className="font-mono text-slate-400 tabular-nums">{d.durationMs} ms</span>
-                      {d.error && <span className="w-full text-rose-300 font-mono">{d.error}</span>}
+                      <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">{d.durationMs} ms</span>
+                      {d.error && <span className="w-full text-rose-700 dark:text-rose-300 font-mono">{d.error}</span>}
                     </li>
                   ))}
                 </ul>
               </div>
 
               {/* Live Sandbox Execution */}
-              <div className="space-y-2 pt-3 border-t border-slate-800">
+              <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="skill-exec-input" className="text-xs font-mono text-slate-400">
+                  <label htmlFor="skill-exec-input" className="text-xs font-mono text-slate-600 dark:text-slate-400">
                     Run Approved Skill in Sandbox (JSON Input)
                   </label>
                   <button
                     type="button"
                     onClick={() => void handleExecute()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 whitespace-nowrap"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Execute Skill</span>
@@ -402,10 +408,10 @@ export function SkillLaboratoryView({ onDataChanged }: SkillLaboratoryViewProps)
                   rows={3}
                   value={execInput}
                   onChange={(e) => setExecInput(e.target.value)}
-                  className="w-full bg-[#090C12] border border-slate-800 rounded-md p-2.5 text-xs font-mono text-slate-200"
+                  className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-800 rounded-md p-2.5 text-xs font-mono text-slate-800 dark:text-slate-200"
                 />
                 {execResult && (
-                  <pre className="p-3 rounded-md bg-[#090C12] border border-slate-800 text-xs font-mono text-sky-300 overflow-x-auto">
+                  <pre className="p-3 rounded-md bg-slate-50 dark:bg-[#090C12] border border-slate-200 dark:border-slate-800 text-xs font-mono text-sky-800 dark:text-sky-300 overflow-x-auto">
                     {execResult}
                   </pre>
                 )}

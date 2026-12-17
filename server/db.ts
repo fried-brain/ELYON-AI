@@ -46,7 +46,7 @@ export function newId(prefix: string): string {
 }
 
 export class ElyonDatabase {
-  public readonly db: DatabaseSync;
+  public db!: DatabaseSync;
   public readonly dbPath: string;
 
   constructor(customPath?: string) {
@@ -55,14 +55,195 @@ export class ElyonDatabase {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     this.dbPath = customPath ?? path.join(dataDir, 'elyon.sqlite');
+
+    try {
+      this.openAndInitialize();
+    } catch (err) {
+      if (this.isCorruptionError(err)) {
+        this.recoverFromCorruption(err);
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  private openAndInitialize(): void {
     this.db = new DatabaseSync(this.dbPath);
-    this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA busy_timeout = 5000;');
+
+    // Verify database integrity before running DDL/migrations (catches torn WAL snapshots)
+    const check = this.db.prepare('PRAGMA quick_check;').get() as { quick_check?: string } | undefined;
+    if (!check || check.quick_check !== 'ok') {
+      throw new Error(`database disk image is malformed (quick_check: ${check?.quick_check ?? 'failed'})`);
+    }
+
+    // Use atomic DELETE rollback journal instead of WAL so container snapshots/restarts never leave desynced -wal/-shm sidecars
+    this.db.exec('PRAGMA journal_mode = DELETE;');
+    this.db.exec('PRAGMA synchronous = NORMAL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.createSchema();
     this.migrateChatSchema();
     this.ensureFirstBoot();
     this.ensureDefaultChatSession();
     this.cleanupResearchQueueAndCuriosity(true);
+  }
+
+  private isCorruptionError(err: unknown): boolean {
+    const msg = err instanceof Error ? err.message : String(err);
+    const code = (err as { errcode?: number })?.errcode;
+    return (
+      code === 11 ||
+      code === 26 ||
+      /malformed|corrupt|not a database|disk image/i.test(msg)
+    );
+  }
+
+  private recoverFromCorruption(originalErr: unknown): void {
+    const reason = originalErr instanceof Error ? originalErr.message : String(originalErr);
+    console.warn(`[ELYON DB] Detected corrupted SQLite file (${reason}). Attempting automatic salvage & rebuild...`);
+
+    // Best-effort salvage of intact tables before rebuilding
+    let salvagedKnowledge: KnowledgeRecord[] = [];
+    let salvagedEdges: GraphEdge[] = [];
+    let salvagedVocab: VocabularyEntry[] = [];
+
+    if (this.db) {
+      try {
+        salvagedKnowledge = this.listKnowledgeRecords(500);
+      } catch {
+        salvagedKnowledge = [];
+      }
+      try {
+        salvagedEdges = this.listGraphEdges(500);
+      } catch {
+        salvagedEdges = [];
+      }
+      try {
+        salvagedVocab = this.listVocabulary(undefined, 500);
+      } catch {
+        salvagedVocab = [];
+      }
+      try {
+        this.db.close();
+      } catch {
+        // Ignore close errors on corrupted handle
+      }
+    }
+
+    // Quarantine damaged file and delete stale WAL/SHM/journal sidecars
+    if (this.dbPath !== ':memory:') {
+      for (const suffix of ['-wal', '-shm', '-journal']) {
+        const sidecar = `${this.dbPath}${suffix}`;
+        if (fs.existsSync(sidecar)) {
+          try {
+            fs.unlinkSync(sidecar);
+          } catch {
+            // Ignore
+          }
+        }
+      }
+      if (fs.existsSync(this.dbPath)) {
+        const quarantinePath = `${this.dbPath}.corrupt.${Date.now()}`;
+        try {
+          fs.renameSync(this.dbPath, quarantinePath);
+        } catch {
+          try {
+            fs.unlinkSync(this.dbPath);
+          } catch {
+            // Ignore
+          }
+        }
+        // Keep only the most recent quarantine file so workspace stays tidy
+        try {
+          const dir = path.dirname(this.dbPath);
+          const base = `${path.basename(this.dbPath)}.corrupt.`;
+          const oldQuarantines = fs
+            .readdirSync(dir)
+            .filter((f) => f.startsWith(base))
+            .sort()
+            .slice(0, -1);
+          for (const f of oldQuarantines) {
+            fs.unlinkSync(path.join(dir, f));
+          }
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    }
+
+    // Rebuild clean atomic database
+    this.openAndInitialize();
+
+    // Restore salvaged knowledge, graph edges, and vocabulary cleanly
+    let restoredKnowledge = 0;
+    for (const rec of salvagedKnowledge) {
+      if (rec.sourceType === 'IDENTITY') continue;
+      try {
+        this.insertKnowledgeRecord({
+          concept: rec.concept,
+          summary: rec.summary,
+          information: rec.information,
+          source: rec.source,
+          sourceUrl: rec.sourceUrl,
+          sourceType: rec.sourceType,
+          confidence: rec.confidence,
+          epistemicStatus: rec.epistemicStatus,
+          verificationStatus: rec.verificationStatus,
+          relatedConcepts: rec.relatedConcepts,
+          contradictions: rec.contradictions,
+          domain: rec.domain,
+        });
+        restoredKnowledge++;
+      } catch {
+        // Skip any damaged row
+      }
+    }
+
+    let restoredEdges = 0;
+    for (const edge of salvagedEdges) {
+      try {
+        this.addGraphEdge(edge.sourceConcept, edge.targetConcept, edge.relation, edge.weight, null);
+        restoredEdges++;
+      } catch {
+        // Skip
+      }
+    }
+
+    let restoredVocab = 0;
+    for (const v of salvagedVocab) {
+      try {
+        this.upsertVocabulary({
+          word: v.word,
+          language: v.language,
+          meaning: v.meaning,
+          context: v.context,
+          example: v.examples?.[0] ?? v.meaning,
+          source: v.sources?.[0] ?? 'Salvaged Recovery',
+          confidence: v.confidence,
+        });
+        restoredVocab++;
+      } catch {
+        // Skip
+      }
+    }
+
+    this.addAuditLog(
+      'DB_CORRUPTION_RECOVERED',
+      'SYSTEM',
+      'SECURITY',
+      `Automatically rebuilt SQLite store after integrity error (${reason}). Salvaged ${restoredKnowledge} knowledge records, ${restoredEdges} graph edges, and ${restoredVocab} vocabulary entries.`
+    );
+    console.warn(
+      `[ELYON DB] Recovery complete: salvaged ${restoredKnowledge} records, ${restoredEdges} edges, ${restoredVocab} vocab terms.`
+    );
+  }
+
+  public close(): void {
+    try {
+      this.db.close();
+    } catch {
+      // Ignore already-closed handle
+    }
   }
 
   private createSchema(): void {

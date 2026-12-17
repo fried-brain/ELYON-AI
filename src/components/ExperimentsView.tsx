@@ -94,12 +94,12 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
 
   return (
     <div className="space-y-6">
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-6 space-y-4">
+      <section className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-6 space-y-4">
         <div>
-          <h2 className="font-display text-lg font-semibold text-slate-100">
+          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
             Hypothesis-Driven Experimental Learning
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
             Formulate a hypothesis, define falsifiable evidence, run a safe local simulation, compare observations vs predictions, and update Semantic Memory.
           </p>
         </div>
@@ -107,14 +107,14 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
         <form onSubmit={handleRun} className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-4">
-              <label htmlFor="exp-sim" className="block text-xs text-slate-400 mb-1">
+              <label htmlFor="exp-sim" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 Safe Local Simulation
               </label>
               <select
                 id="exp-sim"
                 value={selectedType}
                 onChange={(e) => handleSelectPreset(e.target.value as ExperimentRecord['simulationType'])}
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               >
                 {PRESETS.map((p) => (
                   <option key={p.type} value={p.type}>
@@ -124,7 +124,7 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
               </select>
             </div>
             <div className="md:col-span-8">
-              <label htmlFor="exp-hyp" className="block text-xs text-slate-400 mb-1">
+              <label htmlFor="exp-hyp" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 Hypothesis Statement
               </label>
               <input
@@ -132,14 +132,14 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
                 type="text"
                 value={hypothesis}
                 onChange={(e) => setHypothesis(e.target.value)}
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
             <div className="flex-1">
-              <label htmlFor="exp-evid" className="block text-xs text-slate-400 mb-1">
+              <label htmlFor="exp-evid" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 Supporting Evidence Criterion
               </label>
               <input
@@ -147,13 +147,13 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
                 type="text"
                 value={expectedEvidence}
                 onChange={(e) => setExpectedEvidence(e.target.value)}
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
             <button
               type="submit"
               disabled={running}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 disabled:opacity-50 whitespace-nowrap"
             >
               <Play className="w-4 h-4" />
               <span>{running ? 'Running Simulation...' : 'Execute Experiment'}</span>
@@ -163,7 +163,7 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
       </section>
 
       {experiments.length === 0 ? (
-        <div className="border border-slate-800 bg-[#0F141E] rounded-lg p-8 text-center text-sm text-slate-400">
+        <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-8 text-center text-sm text-slate-600 dark:text-slate-400">
           No experiments conducted yet. Execute a safe simulation above to record empirical observations and update ELYON's understanding.
         </div>
       ) : (
@@ -192,44 +192,55 @@ export function ExperimentsView({ onDataChanged }: ExperimentsViewProps) {
               .join(' ');
 
             return (
-              <article key={exp.id} className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-3">
+              <article key={exp.id} className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <FlaskConical className="w-4 h-4 text-sky-400 shrink-0" />
-                    <h3 className="font-display text-sm font-semibold text-slate-100">{exp.title}</h3>
+                    <FlaskConical className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">{exp.title}</h3>
                   </div>
                   <span
                     className={`font-mono text-xs shrink-0 ${
-                      exp.supported ? 'text-emerald-400' : 'text-amber-400'
+                      exp.supported ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
                     {exp.supported ? 'SUPPORTED' : 'INCONCLUSIVE'}
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-400">Hypothesis: {exp.hypothesis}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400">Hypothesis: {exp.hypothesis}</p>
 
-                <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-28 bg-[#090C12] rounded border border-slate-800/80">
-                  <polyline fill="none" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="4 3" points={predPts} />
-                  <polyline fill="none" stroke="#38BDF8" strokeWidth="2" points={obsPts} />
+                <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-28 bg-slate-50 dark:bg-[#090C12] rounded border border-slate-200 dark:border-slate-800/80">
+                  <polyline
+                    fill="none"
+                    className="stroke-slate-500 dark:stroke-slate-400"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                    points={predPts}
+                  />
+                  <polyline
+                    fill="none"
+                    className="stroke-sky-600 dark:stroke-sky-400"
+                    strokeWidth="2"
+                    points={obsPts}
+                  />
                 </svg>
 
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                   <div>
                     <span className="text-slate-500 block">Predicted</span>
-                    <span className="text-slate-200">{exp.predictedValue}</span>
+                    <span className="text-slate-900 dark:text-slate-200">{exp.predictedValue}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Observed</span>
-                    <span className="text-sky-400">{exp.observedValue}</span>
+                    <span className="text-sky-700 dark:text-sky-400">{exp.observedValue}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Error Delta</span>
-                    <span className="text-slate-200">{exp.errorMargin}</span>
+                    <span className="text-slate-900 dark:text-slate-200">{exp.errorMargin}</span>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed pt-2 border-t border-slate-800">
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed pt-2 border-t border-slate-200 dark:border-slate-800">
                   {exp.conclusion}
                 </p>
               </article>

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SLASH_COMMANDS,
+  cleanReplyProse,
   deriveSessionTitle,
   detectConversationalIntent,
   extractFactualQueryTopic,
@@ -85,4 +86,20 @@ test('deriveSessionTitle produces concise human-readable titles from messages an
   assert.equal(deriveSessionTitle('/stage'), 'Developmental Stage Check');
   assert.equal(deriveSessionTitle('What is photosynthesis?'), 'What is photosynthesis');
   assert.equal(deriveSessionTitle('Hello ELYON!'), 'Conversation with ELYON');
+});
+
+test('cleanReplyProse removes bracketed Wikipedia/Wikidata/OpenAlex tags and legacy auto-research preambles', () => {
+  const raw =
+    '[Wikipedia (India)]: India, officially the Republic of India, is a country in South Asia.\n\n[Wikidata (India)]: Sovereign state in South Asia.';
+  assert.equal(
+    cleanReplyProse(raw),
+    'India, officially the Republic of India, is a country in South Asia.\n\nSovereign state in South Asia.'
+  );
+  assert.equal(
+    cleanReplyProse('Gravity is a force [Wikipedia (Gravity)] that attracts mass.'),
+    'Gravity is a force that attracts mass.'
+  );
+  const legacy =
+    'I did not have "India" in my local memory yet, so I automatically researched public sources (2 sources checked):\n\n[Wikipedia (India)]: India is a country in South Asia.\n\nStored in SQLite as VERIFIED (+3 knowledge graph edges, +12 vocabulary terms).';
+  assert.equal(cleanReplyProse(legacy), 'India is a country in South Asia.');
 });

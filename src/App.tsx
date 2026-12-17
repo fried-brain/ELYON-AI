@@ -20,12 +20,28 @@ import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 
 export default function App() {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('elyon_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [activeView, setActiveView] = useState<LabViewId>('dashboard');
   const [snapshot, setSnapshot] = useState<SystemSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningCycle, setRunningCycle] = useState(false);
   const [cycleNotice, setCycleNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('elyon_theme', theme);
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [theme]);
 
   // Shared multi-thread Chat state (synchronized across ChatView and QuickChatDrawer)
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
@@ -205,14 +221,16 @@ export default function App() {
         snapshot={snapshot}
         runningCycle={runningCycle}
         onRunCycle={() => void handleRunCycle()}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
       >
         {cycleNotice && (
-          <div className="mb-5 p-3.5 rounded-md border border-sky-800/80 bg-sky-950/30 text-xs text-sky-200 flex items-center justify-between gap-4">
+          <div className="mb-5 p-3.5 rounded-md border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/30 text-xs text-sky-900 dark:text-sky-200 flex items-center justify-between gap-4">
             <span>{cycleNotice}</span>
             <button
               type="button"
               onClick={() => setCycleNotice(null)}
-              className="text-sky-400 hover:text-sky-200 font-mono shrink-0"
+              className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-200 font-mono shrink-0"
             >
               Dismiss
             </button>
@@ -220,13 +238,13 @@ export default function App() {
         )}
 
         {error && (
-          <div className="mb-5 p-3.5 rounded-md border border-rose-800/80 bg-rose-950/30 text-xs text-rose-300">
+          <div className="mb-5 p-3.5 rounded-md border border-rose-300 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300">
             {error}
           </div>
         )}
 
         {loading || !snapshot ? (
-          <div className="py-16 text-center text-sm text-slate-400">
+          <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400">
             Initializing ELYON persistent SQLite laboratory...
           </div>
         ) : (

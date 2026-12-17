@@ -150,17 +150,17 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
 
   return (
     <div className="space-y-6">
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-6 space-y-5">
+      <section className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-slate-100">
-              Local Computer Vision & Pixel Perception
+            <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+              Local Computer Vision &amp; Pixel Perception
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Runs deterministic pixel quantization, Shannon luminance entropy, Sobel gradient edge detection, and foreground segmentation locally.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 cursor-pointer whitespace-nowrap self-start">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 cursor-pointer whitespace-nowrap self-start">
             <Upload className="w-3.5 h-3.5" />
             <span>Load Local Image</span>
             <input type="file" accept="image/*" onChange={handleFileUpload} className="sr-only" />
@@ -169,25 +169,25 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
 
         {/* Built-in deterministic test patterns */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400 mr-1">Calibration Patterns:</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400 mr-1">Calibration Patterns:</span>
           <button
             type="button"
             onClick={() => renderPattern('orbital_diagram')}
-            className="px-3 py-1.5 text-xs rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 whitespace-nowrap"
+            className="px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 whitespace-nowrap"
           >
             Radial Orbital Diagram
           </button>
           <button
             type="button"
             onClick={() => renderPattern('geometric_grid')}
-            className="px-3 py-1.5 text-xs rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 whitespace-nowrap"
+            className="px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 whitespace-nowrap"
           >
             Rectilinear Block Matrix
           </button>
           <button
             type="button"
             onClick={() => renderPattern('color_spectrum')}
-            className="px-3 py-1.5 text-xs rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 whitespace-nowrap"
+            className="px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-500 whitespace-nowrap"
           >
             Chromatic Spectrum
           </button>
@@ -197,23 +197,23 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
           {/* Dual Canvas: Source + Sobel Edge Output */}
           <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <p className="text-xs font-mono text-slate-400">Input Pixel Buffer (320×240)</p>
+              <p className="text-xs font-mono text-slate-600 dark:text-slate-400">Input Pixel Buffer (320×240)</p>
               <canvas
                 ref={sourceCanvasRef}
                 width={320}
                 height={240}
                 data-testid="vision-source-canvas"
-                className="w-full rounded-md border border-slate-800 bg-[#090C12]"
+                className="w-full rounded-md border border-slate-300 dark:border-slate-800 bg-[#090C12]"
               />
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs font-mono text-slate-400">Sobel Gradient Edge Map</p>
+              <p className="text-xs font-mono text-slate-600 dark:text-slate-400">Sobel Gradient Edge Map</p>
               <canvas
                 ref={edgeCanvasRef}
                 width={320}
                 height={240}
                 data-testid="vision-edge-canvas"
-                className="w-full rounded-md border border-slate-800 bg-[#090C12]"
+                className="w-full rounded-md border border-slate-300 dark:border-slate-800 bg-[#090C12]"
               />
             </div>
 
@@ -224,7 +224,7 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Observation label"
                 aria-label="Visual observation label"
-                className="sm:col-span-5 bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-xs text-slate-100"
+                className="sm:col-span-5 bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
               />
               <input
                 type="text"
@@ -232,28 +232,28 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
                 onChange={(e) => setConcept(e.target.value)}
                 placeholder="Associate concept (e.g. Apple)"
                 aria-label="Associate visual concept"
-                className="sm:col-span-4 bg-[#090C12] border border-slate-700 rounded-md px-3 py-2 text-xs text-slate-100"
+                className="sm:col-span-4 bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
               />
               <button
                 type="button"
                 onClick={() => void handleSaveObservation()}
                 disabled={saving || !analysis}
-                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-50 whitespace-nowrap"
+                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 disabled:opacity-50 whitespace-nowrap"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{saving ? 'Saving...' : 'Store'}</span>
               </button>
             </div>
-            {notice && <p className="sm:col-span-2 text-xs text-sky-300">{notice}</p>}
+            {notice && <p className="sm:col-span-2 text-xs text-sky-700 dark:text-sky-300">{notice}</p>}
           </div>
 
           {/* Epistemic Visual Readout */}
           <div className="lg:col-span-6 space-y-4">
             {analysis && (
               <>
-                <div className="border border-slate-800 bg-[#0B0F17] rounded-md p-4 space-y-3">
+                <div className="border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] rounded-md p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-emerald-400 font-semibold">
+                    <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
                       1. DIRECTLY DETECTED PIXEL FEATURES
                     </span>
                     <span className="font-mono text-xs text-slate-500 tabular-nums">
@@ -264,33 +264,42 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div>
                       <p className="text-slate-500">Brightness</p>
-                      <p className="font-mono text-slate-100 tabular-nums">{analysis.directlyDetected.meanBrightness}</p>
+                      <p className="font-mono text-slate-900 dark:text-slate-100 tabular-nums">
+                        {analysis.directlyDetected.meanBrightness}
+                      </p>
                     </div>
                     <div>
                       <p className="text-slate-500">Contrast</p>
-                      <p className="font-mono text-slate-100 tabular-nums">{analysis.directlyDetected.contrastRatio}</p>
+                      <p className="font-mono text-slate-900 dark:text-slate-100 tabular-nums">
+                        {analysis.directlyDetected.contrastRatio}
+                      </p>
                     </div>
                     <div>
                       <p className="text-slate-500">Edge Density</p>
-                      <p className="font-mono text-slate-100 tabular-nums">{analysis.directlyDetected.edgeDensity}</p>
+                      <p className="font-mono text-slate-900 dark:text-slate-100 tabular-nums">
+                        {analysis.directlyDetected.edgeDensity}
+                      </p>
                     </div>
                     <div>
                       <p className="text-slate-500">Entropy / Regions</p>
-                      <p className="font-mono text-slate-100 tabular-nums">
+                      <p className="font-mono text-slate-900 dark:text-slate-100 tabular-nums">
                         {analysis.directlyDetected.entropy} / {analysis.directlyDetected.regionsDetected}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-300">
-                    Geometry Estimate: <span className="text-slate-100">{analysis.directlyDetected.geometricEstimate}</span>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    Geometry Estimate:{' '}
+                    <span className="text-slate-900 dark:text-slate-100">
+                      {analysis.directlyDetected.geometricEstimate}
+                    </span>
                   </div>
 
                   <div className="flex flex-wrap gap-3 pt-1">
                     {analysis.directlyDetected.dominantColors.map((c, idx) => (
-                      <div key={idx} className="inline-flex items-center gap-2 text-xs font-mono text-slate-300">
+                      <div key={idx} className="inline-flex items-center gap-2 text-xs font-mono text-slate-700 dark:text-slate-300">
                         <span
-                          className="w-3 h-3 rounded-sm border border-slate-600 inline-block"
+                          className="w-3 h-3 rounded-sm border border-slate-400 dark:border-slate-600 inline-block"
                           style={{ backgroundColor: c.hex }}
                         />
                         <span>{c.name}</span>
@@ -300,23 +309,26 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
                   </div>
                 </div>
 
-                <div className="border border-slate-800 bg-[#0B0F17] rounded-md p-4 space-y-1.5 text-xs">
-                  <p className="font-mono text-amber-400 font-semibold">2. CONTEXTUAL INFERENCES</p>
+                <div className="border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] rounded-md p-4 space-y-1.5 text-xs">
+                  <p className="font-mono text-amber-700 dark:text-amber-400 font-semibold">2. CONTEXTUAL INFERENCES</p>
                   {analysis.contextualInferences.length === 0 ? (
-                    <p className="text-slate-400">No contextual inference derived.</p>
+                    <p className="text-slate-600 dark:text-slate-400">No contextual inference derived.</p>
                   ) : (
                     analysis.contextualInferences.map((inf, i) => (
-                      <p key={i} className="text-slate-300">{inf}</p>
+                      <p key={i} className="text-slate-700 dark:text-slate-300">{inf}</p>
                     ))
                   )}
                 </div>
 
-                <div className="border border-slate-800 bg-[#0B0F17] rounded-md p-4 space-y-1 text-xs">
-                  <p className="font-mono text-slate-400 font-semibold">3. MODEL-IDENTIFIED OBJECTS & UNKNOWN CONTENT</p>
-                  <p className="text-slate-300">
-                    Local Vision Model Adapter: <span className="font-mono text-slate-400">Not attached (extensible slot)</span>
+                <div className="border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] rounded-md p-4 space-y-1 text-xs">
+                  <p className="font-mono text-slate-600 dark:text-slate-400 font-semibold">
+                    3. MODEL-IDENTIFIED OBJECTS &amp; UNKNOWN CONTENT
                   </p>
-                  <p className="text-slate-400 leading-relaxed">{analysis.unknownContentNotice}</p>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    Local Vision Model Adapter:{' '}
+                    <span className="font-mono text-slate-500 dark:text-slate-400">Not attached (extensible slot)</span>
+                  </p>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{analysis.unknownContentNotice}</p>
                 </div>
               </>
             )}
@@ -325,24 +337,26 @@ export function VisualLearningView({ onDataChanged }: VisualLearningViewProps) {
       </section>
 
       {/* Recorded Visual Observations */}
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-3">
+      <section className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <Eye className="w-4 h-4 text-sky-400" />
-          <h3 className="font-display text-base font-semibold text-slate-100">
+          <Eye className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+          <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
             Stored Visual Observations ({observations.length})
           </h3>
         </div>
         {observations.length === 0 ? (
-          <p className="text-sm text-slate-400">No visual observations persisted yet. Store the analyzed buffer above.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            No visual observations persisted yet. Store the analyzed buffer above.
+          </p>
         ) : (
-          <div className="divide-y divide-slate-800/70">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
             {observations.map((obs) => (
               <div key={obs.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <p className="text-sm font-medium text-slate-100">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                     {obs.label} {obs.associatedConcept ? `→ ${obs.associatedConcept}` : ''}
                   </p>
-                  <p className="text-slate-400 mt-0.5">
+                  <p className="text-slate-600 dark:text-slate-400 mt-0.5">
                     {obs.directlyDetected.geometricEstimate} · Dominant:{' '}
                     {obs.directlyDetected.dominantColors[0]?.name ?? 'N/A'} · Edge density{' '}
                     <span className="font-mono">{obs.directlyDetected.edgeDensity}</span>

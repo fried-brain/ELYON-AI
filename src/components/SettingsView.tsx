@@ -108,8 +108,8 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
         <div
           className={`p-3 rounded-md border text-xs ${
             error
-              ? 'border-rose-800/80 bg-rose-950/30 text-rose-300'
-              : 'border-sky-800/70 bg-sky-950/25 text-sky-200'
+              ? 'border-rose-200 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300'
+              : 'border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/25 text-sky-900 dark:text-sky-200'
           }`}
         >
           {error ?? notice}
@@ -120,19 +120,19 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
         {/* Creator Profile */}
         <form
           onSubmit={handleSaveCreator}
-          className="lg:col-span-6 border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4"
+          className="lg:col-span-6 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4"
         >
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-100">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               Creator Profile — {snapshot.creator.name}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Explicitly stored creator context and assigned learning objectives. ELYON keeps creator instructions distinct from verified empirical facts.
             </p>
           </div>
 
           <div>
-            <label htmlFor="creator-notes" className="block text-xs text-slate-400 mb-1">
+            <label htmlFor="creator-notes" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
               Creator Context & Notes
             </label>
             <textarea
@@ -140,12 +140,12 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
               rows={3}
               value={creatorNotes}
               onChange={(e) => setCreatorNotes(e.target.value)}
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md p-2.5 text-sm text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <div>
-            <label htmlFor="creator-objectives" className="block text-xs text-slate-400 mb-1">
+            <label htmlFor="creator-objectives" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
               Assigned Learning Objectives (one per line)
             </label>
             <textarea
@@ -153,13 +153,13 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
               rows={3}
               value={objectivesText}
               onChange={(e) => setObjectivesText(e.target.value)}
-              className="w-full bg-[#090C12] border border-slate-700 rounded-md p-2.5 text-sm text-slate-100"
+              className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Creator Profile</span>
@@ -169,23 +169,23 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
         {/* Security & Autonomy Boundaries */}
         <form
           onSubmit={handleSaveSecurity}
-          className="lg:col-span-6 border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4"
+          className="lg:col-span-6 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-100">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Security & Autonomy Boundaries
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Core safety policies cannot be disabled by ELYON or autonomous agents.
               </p>
             </div>
-            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="sandbox-timeout" className="block text-xs text-slate-400 mb-1">
+              <label htmlFor="sandbox-timeout" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 Sandbox Timeout (100–800 ms)
               </label>
               <input
@@ -195,11 +195,11 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
                 max={800}
                 value={sandboxTimeoutMs}
                 onChange={(e) => setSandboxTimeoutMs(Number(e.target.value))}
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label htmlFor="max-agents" className="block text-xs text-slate-400 mb-1">
+              <label htmlFor="max-agents" className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                 Max Agents per Task (1–5)
               </label>
               <input
@@ -209,31 +209,31 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
                 max={5}
                 value={maxAgentsPerTask}
                 onChange={(e) => setMaxAgentsPerTask(Number(e.target.value))}
-                className="w-full bg-[#090C12] border border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-100"
+                className="w-full bg-slate-50 dark:bg-[#090C12] border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={requireSkillApproval}
               onChange={(e) => setRequireSkillApproval(e.target.checked)}
-              className="rounded border-slate-600"
+              className="rounded border-slate-400 dark:border-slate-600"
             />
             <span>Require Creator approval before executing newly created skills</span>
           </label>
 
-          <ul className="pt-3 border-t border-slate-800 space-y-1.5 text-xs font-mono text-slate-400">
-            <li className="text-emerald-400">LOCKED · Zero external API keys or paid AI credentials</li>
-            <li className="text-emerald-400">LOCKED · Private / loopback / metadata network SSRF guard active</li>
-            <li className="text-emerald-400">LOCKED · robots.txt compliance & rate limiting enforced</li>
-            <li className="text-emerald-400">LOCKED · Creator approval required for self-improvement deployment</li>
+          <ul className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs font-mono text-slate-600 dark:text-slate-400">
+            <li className="text-emerald-700 dark:text-emerald-400">LOCKED · Zero external API keys or paid AI credentials</li>
+            <li className="text-emerald-700 dark:text-emerald-400">LOCKED · Private / loopback / metadata network SSRF guard active</li>
+            <li className="text-emerald-700 dark:text-emerald-400">LOCKED · robots.txt compliance & rate limiting enforced</li>
+            <li className="text-emerald-700 dark:text-emerald-400">LOCKED · Creator approval required for self-improvement deployment</li>
           </ul>
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-100 hover:border-sky-500"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-sky-500"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Update Boundary Parameters</span>
@@ -242,21 +242,21 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
       </div>
 
       {/* Backup, Restore & Controlled Birth Reset */}
-      <section className="border border-slate-800 bg-[#0F141E] rounded-lg p-5 space-y-4">
-        <h3 className="font-display text-base font-semibold text-slate-100">
+      <section className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F141E] rounded-lg p-5 space-y-4">
+        <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
           Persistent SQLite Backup, Restore & Lifecycle Reset
         </h3>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => void handleDownloadBackup()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export Memory Backup (JSON)</span>
           </button>
 
-          <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-700 text-slate-200 hover:border-sky-500 cursor-pointer whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500 cursor-pointer whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" />
             <span>Restore Memory Backup</span>
             <input type="file" accept="application/json" onChange={handleRestoreFile} className="sr-only" />
@@ -266,7 +266,7 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-rose-800/80 text-rose-300 hover:bg-rose-950/30 whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-rose-300 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Re-Initialize to Stage 0 (Birth)</span>
@@ -283,7 +283,7 @@ export function SettingsView({ snapshot, onDataChanged }: SettingsViewProps) {
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-3 py-2 text-xs rounded-md border border-slate-700 text-slate-300 hover:text-white"
+                className="px-3 py-2 text-xs rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
                 Cancel
               </button>

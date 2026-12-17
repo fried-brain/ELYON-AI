@@ -293,6 +293,44 @@ async function startServer() {
     }
   });
 
+  // --- Active Learning Prioritization Queue ---
+  app.get('/api/learning/active-queue', (_req, res) => {
+    res.json(engine.getActiveLearningQueue());
+  });
+
+  app.post('/api/learning/active-queue/scan', (req, res) => {
+    const triggerBackground = req.body?.triggerBackground !== false;
+    const forceBackground = req.body?.forceBackground !== false;
+    const result = engine.prioritizeAndScheduleActiveLearning({
+      triggerBackground,
+      forceBackground,
+    });
+    res.json(result);
+  });
+
+  app.patch('/api/learning/active-queue/config', (req, res) => {
+    const state = engine.updateActiveLearningConfig({
+      autoBackgroundEnabled:
+        typeof req.body?.autoBackgroundEnabled === 'boolean' ? req.body.autoBackgroundEnabled : undefined,
+    });
+    res.json({ state });
+  });
+
+  app.post('/api/learning/active-queue/research', async (req, res) => {
+    try {
+      const topic = typeof req.body?.topic === 'string' ? req.body.topic : '';
+      const domain = typeof req.body?.domain === 'string' ? req.body.domain : null;
+      if (!topic.trim()) {
+        res.status(400).json({ error: 'Topic is required.' });
+        return;
+      }
+      const data = await engine.researchSpecificGap(topic, domain);
+      res.json(data);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
   // --- Autonomous Learning Scheduler ---
   app.post('/api/learning/cycle', async (_req, res) => {
     try {
@@ -624,9 +662,22 @@ async function startServer() {
   }
 
   const PORT = 3000;
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`ELYON Laboratory Server running on http://0.0.0.0:${PORT} (SQLite: ${db.dbPath})`);
   });
+
+  const shutdown = () => {
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    });
+    setTimeout(() => {
+      db.close();
+      process.exit(0);
+    }, 1500).unref();
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 startServer().catch((err) => {

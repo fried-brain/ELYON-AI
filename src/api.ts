@@ -1,4 +1,6 @@
 import type {
+  ActiveLearningGap,
+  ActiveLearningState,
   AgentRun,
   AuditLogEntry,
   ChatMessage,
@@ -129,6 +131,40 @@ export const api = {
       conflictsDetected: string[];
       limitationNote: string | null;
     }>('/api/research/run', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // Active Learning Prioritization Queue
+  getActiveLearningQueue: () =>
+    request<{ gaps: ActiveLearningGap[]; state: ActiveLearningState }>('/api/learning/active-queue'),
+  scanActiveLearningQueue: (options?: { triggerBackground?: boolean; forceBackground?: boolean }) =>
+    request<{
+      gaps: ActiveLearningGap[];
+      queuedCount: number;
+      scheduledTopic: string | null;
+      state: ActiveLearningState;
+    }>('/api/learning/active-queue/scan', {
+      method: 'POST',
+      body: JSON.stringify(options ?? { triggerBackground: true, forceBackground: true }),
+    }),
+  updateActiveLearningConfig: (payload: { autoBackgroundEnabled: boolean }) =>
+    request<{ state: ActiveLearningState }>('/api/learning/active-queue/config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  researchActiveLearningGap: (payload: { topic: string; domain?: string | null }) =>
+    request<{
+      result: {
+        topic: string;
+        recordsCreated: KnowledgeRecord[];
+        edgesAdded: number;
+        vocabularyLearned: number;
+        limitationNote: string | null;
+      };
+      gaps: ActiveLearningGap[];
+      state: ActiveLearningState;
+    }>('/api/learning/active-queue/research', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   // Autonomous Learning Scheduler
   runLearningCycle: () =>

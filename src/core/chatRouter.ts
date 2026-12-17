@@ -299,3 +299,35 @@ export function deriveSessionTitle(firstMessage: string): string {
   const titled = sliced.charAt(0).toUpperCase() + sliced.slice(1);
   return titled.length > 44 ? `${titled.slice(0, 41)}...` : titled;
 }
+
+/**
+ * Strips raw bracketed source prefixes (e.g. "[Wikipedia (India)]:", "[Wikidata (India)]:",
+ * "[OpenAlex ...]:") and redundant whitespace from ELYON's reply prose while keeping
+ * natural factual text intact. Structured attribution remains in message.sources.
+ */
+export function cleanReplyProse(rawText: string): string {
+  if (!rawText) return '';
+  return rawText
+    // Strip legacy auto-research preambles on previously persisted chat replies
+    .replace(
+      /^I did not have\s+"[^"]+"\s+in my local memory yet,\s+so I automatically researched public sources[^\n]*:\s*\n*/i,
+      ''
+    )
+    .replace(
+      /\n*Stored in SQLite as\s+(?:VERIFIED|LEARNED|UNVERIFIED|INFERRED)[^\n]*\.$/i,
+      ''
+    )
+    // Remove leading/line-start bracketed source headers like "[Wikipedia (India)]: " or "[Wikipedia: India] "
+    .replace(
+      /(^|\n)[ \t]*\[(?:Wikipedia|Wikidata|OpenAlex|Public Web|Source)[^\]]*\][ \t]*:?[ \t]*/gi,
+      '$1'
+    )
+    // Remove inline bracketed encyclopedia/source citations like "[Wikipedia (India)]"
+    .replace(/[ \t]*\[(?:Wikipedia|Wikidata|OpenAlex)[^\]]*\][ \t]*:?/gi, ' ')
+    // Collapse excess blank lines and stray spaces before punctuation
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+

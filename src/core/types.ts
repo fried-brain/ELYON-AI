@@ -164,6 +164,37 @@ export interface ResearchSourceRecord {
   note: string | null;
 }
 
+export type ActiveLearningGapType =
+  | 'CONTRADICTION'
+  | 'LOW_CONFIDENCE'
+  | 'UNCORROBORATED'
+  | 'SPARSE_GRAPH'
+  | 'OPEN_CURIOSITY'
+  | 'UNEXPLORED_DOMAIN';
+
+export interface ActiveLearningGap {
+  id: string;
+  topic: string;
+  domain: string;
+  gapType: ActiveLearningGapType;
+  uncertaintyScore: number; // 0..100
+  confidence: number; // 0..1
+  graphDegree: number;
+  reason: string;
+  queuedStatus: ResearchQueueItem['status'] | 'UNQUEUED';
+  targetRecordId: string | null;
+}
+
+export interface ActiveLearningState {
+  autoBackgroundEnabled: boolean;
+  running: boolean;
+  activeTopic: string | null;
+  lastScanAt: string | null;
+  lastCompletedTopic: string | null;
+  lastCompletedSummary: string | null;
+  totalAutoResolved: number;
+}
+
 export interface ChatSession {
   id: string;
   title: string;

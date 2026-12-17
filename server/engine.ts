@@ -1,5 +1,7 @@
 import {
   CORE_SUBJECT_INTERESTS,
+  type ActiveLearningGap,
+  type ActiveLearningState,
   type AgentMessage,
   type AgentRun,
   type ChatMessage,
@@ -33,11 +35,13 @@ import {
 } from '../src/core/researchHelpers';
 import {
   SLASH_COMMANDS,
+  cleanReplyProse,
   deriveSessionTitle,
   detectConversationalIntent,
   extractFactualQueryTopic,
   parseSlashCommand,
 } from '../src/core/chatRouter';
+import { computeUncertaintyGapQueue, selectTopActionableGap } from '../src/core/activeLearning';
 import { ElyonDatabase, newId } from './db';
 import { executePublicResearch } from './research';
 import { evaluateSkillTestSuite, runSkillInSandbox } from './sandbox';
@@ -45,6 +49,8 @@ import { evaluateSkillTestSuite, runSkillInSandbox } from './sandbox';
 export class ElyonEngine {
   private schedulerTimer: ReturnType<typeof setTimeout> | null = null;
   private isCycleRunning = false;
+  private activeLearningRunning = false;
+  private lastBackgroundGapMs = 0;
 
   constructor(public readonly db: ElyonDatabase) {}
 
@@ -321,9 +327,10 @@ export class ElyonEngine {
 
       if (topRec) {
         const successSources = res.sourcesChecked.filter((s) => s.status === 'SUCCESS');
+        const cleanSummary = cleanReplyProse(topRec.summary);
         return finalizeReply(
           {
-            content: `Completed public research on "${topRec.concept}".\n\nSummary (${topRec.epistemicStatus}): ${topRec.summary}\n\nChecked ${res.sourcesChecked.length} public source(s), added ${res.edgesAdded} Knowledge Graph link(s), learned ${res.vocabularyLearned} vocabulary term(s), and generated ${res.questionsGenerated} follow-up curiosity question(s).${
+            content: `${cleanSummary}${
               res.conflictsDetected.length > 0 ? `\n\nContradiction flagged: ${res.conflictsDetected.join(' ')}` : ''
             }`,
             epistemicStatus: topRec.epistemicStatus,
@@ -332,11 +339,11 @@ export class ElyonEngine {
             reasoningTrace: [
               `Queued and executed zero-API-key public research for "${cleanTopic}".`,
               `Verified ${successSources.length}/${res.sourcesChecked.length} public sources.`,
-              `Epistemic classification: ${topRec.epistemicStatus} (${(topRec.confidence * 100).toFixed(0)}% confidence).`,
+              `Stored "${topRec.concept}" (${topRec.epistemicStatus}, ${(topRec.confidence * 100).toFixed(0)}% confidence), +${res.edgesAdded} graph links, +${res.vocabularyLearned} vocab terms.`,
             ],
             suggestedDirections: [
               'Tell me more about it',
-              ...topRec.relatedConcepts.slice(0, 2).map((c) => `/research ${c}`),
+              ...topRec.relatedConcepts.slice(0, 2).map((c) => `What is ${c}?`),
             ],
             createdTaskTopic: topRec.concept,
             commandUsed: usedCmd,
@@ -714,15 +721,17 @@ export class ElyonEngine {
           )
           .slice(0, 8);
 
+        const cleanedInfo = cleanReplyProse(record.information);
+        const cleanedSummary = cleanReplyProse(record.summary);
         const detailText =
-          record.information.trim().length > record.summary.trim().length + 20
-            ? record.information
-            : `${record.summary}\n\n(This is all the detail currently stored in my memory for "${record.concept}".)`;
+          cleanedInfo.length > cleanedSummary.length + 20
+            ? cleanedInfo
+            : cleanedSummary;
 
         const graphSection =
           relatedEdges.length > 0
-            ? `\n\nKnowledge Graph connections (${relatedEdges.length}):\n${relatedEdges
-                .map((e) => `• ${e.sourceConcept} —[${e.relation}]→ ${e.targetConcept}`)
+            ? `\n\nConnected concepts:\n${relatedEdges
+                .map((e) => `• ${e.sourceConcept} — ${e.relation.replace(/_/g, ' ')} → ${e.targetConcept}`)
                 .join('\n')}`
             : '';
 
@@ -733,13 +742,13 @@ export class ElyonEngine {
 
         return finalizeReply(
           {
-            content: `Deeper details on "${record.concept}" (${record.epistemicStatus}, ${(record.confidence * 100).toFixed(0)}% confidence · ${record.domain}):\n\n${detailText}${graphSection}${relatedSection}`,
+            content: `${detailText}${graphSection}${relatedSection}`,
             epistemicStatus: record.epistemicStatus,
             confidence: record.confidence,
             sources: [{ title: `${record.concept} — ${record.source}`, url: record.sourceUrl, status: record.epistemicStatus }],
             reasoningTrace: [
               `Resolved multi-turn follow-up reference to active thread topic "${topic}".`,
-              `Loaded full SQLite semantic record "${record.concept}" and ${relatedEdges.length} Knowledge Graph edge(s).`,
+              `Loaded full SQLite semantic record "${record.concept}" (${record.epistemicStatus}, ${(record.confidence * 100).toFixed(0)}% confidence) and ${relatedEdges.length} Knowledge Graph edge(s).`,
             ],
             suggestedDirections: [
               ...(record.relatedConcepts.slice(0, 2).map((c) => `What is ${c}?`)),
@@ -831,7 +840,7 @@ export class ElyonEngine {
 
       return finalizeReply(
         {
-          content: `Based on my acquired knowledge of "${top.concept}" (${top.epistemicStatus}, confidence ${(top.confidence * 100).toFixed(0)}%):\n\n${top.summary}${graphNote}${conflictNote}`,
+          content: `${cleanReplyProse(top.summary)}${graphNote}${conflictNote}`,
           epistemicStatus: top.epistemicStatus,
           confidence: top.confidence,
           sources: sourceList,
@@ -848,6 +857,7 @@ export class ElyonEngine {
     }
 
     // 8. Automatic Public Web Research Fallback (Zero-API-Key Wikipedia / Wikidata / OpenAlex)
+    // When Auto-Research is On and succeeds, reply directly with clean factual prose (no internal memory-miss banner).
     const inferredTopic = extractedTopic;
     let autoResearchNote: string | null = null;
 
@@ -866,14 +876,18 @@ export class ElyonEngine {
 
       if (topRec) {
         const successSources = res.sourcesChecked.filter((s) => s.status === 'SUCCESS');
+        const cleanSummary = cleanReplyProse(topRec.summary);
         reasoningTrace.push(
-          `Not found in local memory; automatically researched public sources (${successSources.length}/${res.sourcesChecked.length} succeeded).`,
+          `Automatically researched public sources (${successSources.length}/${res.sourcesChecked.length} succeeded).`,
           `Persisted "${topRec.concept}" (${topRec.epistemicStatus}, ${(topRec.confidence * 100).toFixed(0)}% confidence), +${res.edgesAdded} graph links, +${res.vocabularyLearned} vocab terms.`
         );
 
+        // Schedule background uncertainty scan quietly after new concepts arrive
+        this.scheduleQuietActiveLearningCheck();
+
         return finalizeReply(
           {
-            content: `I did not have "${topRec.concept}" in my local memory yet, so I automatically researched public sources.\n\n${topRec.summary}\n\nStored in SQLite as ${topRec.epistemicStatus} (${(topRec.confidence * 100).toFixed(0)}% confidence) with ${res.edgesAdded} Knowledge Graph link(s) and ${res.vocabularyLearned} vocabulary term(s).${
+            content: `${cleanSummary}${
               res.conflictsDetected.length > 0 ? `\n\nContradiction flagged: ${res.conflictsDetected.join(' ')}` : ''
             }`,
             epistemicStatus: topRec.epistemicStatus,
@@ -941,6 +955,227 @@ export class ElyonEngine {
       suggestedDirections: [`/research ${inferredTopic}`, `/teach ${inferredTopic} = <explanation>`],
       createdTaskTopic: inferredTopic,
     });
+  }
+
+  // --- Active Learning Uncertainty Prioritization Queue ---
+
+  public getActiveLearningState(): ActiveLearningState {
+    const saved = this.db.getKv<Partial<ActiveLearningState>>('active_learning_state');
+    return {
+      autoBackgroundEnabled: saved?.autoBackgroundEnabled ?? true,
+      running: this.activeLearningRunning,
+      activeTopic: this.activeLearningRunning ? (saved?.activeTopic ?? null) : null,
+      lastScanAt: saved?.lastScanAt ?? null,
+      lastCompletedTopic: saved?.lastCompletedTopic ?? null,
+      lastCompletedSummary: saved?.lastCompletedSummary ?? null,
+      totalAutoResolved: saved?.totalAutoResolved ?? 0,
+    };
+  }
+
+  private saveActiveLearningState(patch: Partial<ActiveLearningState>): ActiveLearningState {
+    const next: ActiveLearningState = {
+      ...this.getActiveLearningState(),
+      ...patch,
+    };
+    this.db.setKv('active_learning_state', next);
+    return next;
+  }
+
+  public updateActiveLearningConfig(patch: { autoBackgroundEnabled?: boolean }): ActiveLearningState {
+    const next = this.saveActiveLearningState({
+      autoBackgroundEnabled:
+        typeof patch.autoBackgroundEnabled === 'boolean'
+          ? patch.autoBackgroundEnabled
+          : this.getActiveLearningState().autoBackgroundEnabled,
+    });
+    this.db.addAuditLog(
+      'ACTIVE_LEARNING_CONFIG',
+      'CREATOR',
+      'INFO',
+      `Active learning background research set to ${next.autoBackgroundEnabled ? 'ENABLED' : 'PAUSED'}.`
+    );
+    return next;
+  }
+
+  public getActiveLearningQueue(): { gaps: ActiveLearningGap[]; state: ActiveLearningState } {
+    const records = this.db.listKnowledgeRecords(500);
+    const edges = this.db.listGraphEdges(600);
+    const curiosityQuestions = this.db.listCuriosityQuestions(150);
+    const researchQueue = this.db.listResearchQueue(200);
+    const coreSubjects = CORE_SUBJECT_INTERESTS.map((subject) => ({
+      name: subject,
+      recordsCount: records.filter((r) => r.domain === subject && r.sourceType !== 'IDENTITY').length,
+    }));
+
+    const gaps = computeUncertaintyGapQueue({
+      records,
+      edges,
+      curiosityQuestions,
+      researchQueue,
+      coreSubjects,
+      maxItems: 15,
+    });
+
+    return { gaps, state: this.getActiveLearningState() };
+  }
+
+  public prioritizeAndScheduleActiveLearning(options?: {
+    triggerBackground?: boolean;
+    forceBackground?: boolean;
+  }): {
+    gaps: ActiveLearningGap[];
+    queuedCount: number;
+    scheduledTopic: string | null;
+    state: ActiveLearningState;
+  } {
+    const { gaps } = this.getActiveLearningQueue();
+    let queuedCount = 0;
+
+    // Auto-queue top 3 unqueued highest-uncertainty gaps into the SQLite research queue
+    for (const gap of gaps.filter((g) => g.queuedStatus === 'UNQUEUED').slice(0, 3)) {
+      this.db.addResearchQueueItem({
+        topic: gap.topic,
+        targetUrl: null,
+        reason: `Active learning prioritized gap (${gap.uncertaintyScore}% uncertainty): ${gap.reason}`,
+        priority: Math.max(70, Math.min(98, gap.uncertaintyScore)),
+      });
+      queuedCount++;
+    }
+
+    const nowIso = new Date().toISOString();
+    let state = this.saveActiveLearningState({ lastScanAt: nowIso });
+    let scheduledTopic: string | null = null;
+
+    const shouldTrigger =
+      state.autoBackgroundEnabled &&
+      options?.triggerBackground !== false &&
+      !this.activeLearningRunning &&
+      !this.isCycleRunning &&
+      (Boolean(options?.forceBackground) || Date.now() - this.lastBackgroundGapMs >= 15000);
+
+    if (shouldTrigger) {
+      const refreshed = this.getActiveLearningQueue().gaps;
+      const topGap = selectTopActionableGap(refreshed);
+      if (topGap) {
+        scheduledTopic = topGap.topic;
+        void this.runBackgroundGapResearch(topGap.topic, topGap.domain);
+        state = this.getActiveLearningState();
+      }
+    }
+
+    const finalQueue = this.getActiveLearningQueue();
+    return {
+      gaps: finalQueue.gaps,
+      queuedCount,
+      scheduledTopic,
+      state: finalQueue.state,
+    };
+  }
+
+  private scheduleQuietActiveLearningCheck(): void {
+    const state = this.getActiveLearningState();
+    if (!state.autoBackgroundEnabled || this.activeLearningRunning || this.isCycleRunning) return;
+    if (Date.now() - this.lastBackgroundGapMs < 20000) return;
+    setTimeout(() => {
+      try {
+        this.prioritizeAndScheduleActiveLearning({ triggerBackground: true, forceBackground: false });
+      } catch {
+        // non-fatal background check
+      }
+    }, 2000);
+  }
+
+  private async runBackgroundGapResearch(topic: string, domainHint?: string | null): Promise<void> {
+    if (this.activeLearningRunning || this.isCycleRunning) return;
+    this.activeLearningRunning = true;
+    this.lastBackgroundGapMs = Date.now();
+    this.saveActiveLearningState({
+      running: true,
+      activeTopic: topic,
+    });
+
+    try {
+      const existingPending = this.db
+        .listResearchQueue(150)
+        .find((q) => normalizeConceptKey(q.topic) === normalizeConceptKey(topic) && q.status === 'PENDING');
+      const queueItem =
+        existingPending ??
+        this.db.addResearchQueueItem({
+          topic,
+          targetUrl: null,
+          reason: `Targeted active learning background research for highest-uncertainty gap.`,
+          priority: 96,
+        });
+
+      const res = await executePublicResearch(this.db, {
+        topic,
+        queueItemId: queueItem.id,
+        domainHint: domainHint && domainHint !== 'Active Inquiry' ? domainHint : null,
+      });
+
+      this.db.consolidateMemory();
+
+      const summary =
+        res.recordsCreated.length > 0
+          ? `Resolved uncertainty on "${res.recordsCreated[0].concept}" (${res.recordsCreated[0].epistemicStatus}, +${res.edgesAdded} graph links, +${res.vocabularyLearned} vocab terms).`
+          : `Checked "${topic}" (${res.limitationNote ?? 'no additional public facts found'}).`;
+
+      const prevTotal = this.getActiveLearningState().totalAutoResolved;
+      this.saveActiveLearningState({
+        running: false,
+        activeTopic: null,
+        lastCompletedTopic: topic,
+        lastCompletedSummary: summary,
+        totalAutoResolved: res.recordsCreated.length > 0 ? prevTotal + 1 : prevTotal,
+      });
+
+      this.db.addAuditLog('ACTIVE_LEARNING_BACKGROUND', 'ELYON', 'INFO', summary);
+    } catch (err) {
+      this.saveActiveLearningState({
+        running: false,
+        activeTopic: null,
+        lastCompletedTopic: topic,
+        lastCompletedSummary: `Background gap check for "${topic}" encountered an error: ${(err as Error).message}`,
+      });
+    } finally {
+      this.activeLearningRunning = false;
+    }
+  }
+
+  public async researchSpecificGap(topic: string, domainHint?: string | null) {
+    const clean = topic.trim();
+    if (!clean) throw new Error('Gap topic is required.');
+    const existingPending = this.db
+      .listResearchQueue(150)
+      .find((q) => normalizeConceptKey(q.topic) === normalizeConceptKey(clean) && q.status === 'PENDING');
+    const queueItem =
+      existingPending ??
+      this.db.addResearchQueueItem({
+        topic: clean,
+        targetUrl: null,
+        reason: `Targeted active learning research invoked from uncertainty queue.`,
+        priority: 97,
+      });
+
+    const result = await executePublicResearch(this.db, {
+      topic: clean,
+      queueItemId: queueItem.id,
+      domainHint: domainHint && domainHint !== 'Active Inquiry' ? domainHint : null,
+    });
+    this.db.consolidateMemory();
+
+    const prev = this.getActiveLearningState();
+    this.saveActiveLearningState({
+      lastCompletedTopic: clean,
+      lastCompletedSummary:
+        result.recordsCreated.length > 0
+          ? `Targeted research updated "${result.recordsCreated[0].concept}" (${result.recordsCreated[0].epistemicStatus}).`
+          : result.limitationNote ?? `No extractable public content found for "${clean}".`,
+      totalAutoResolved: result.recordsCreated.length > 0 ? prev.totalAutoResolved + 1 : prev.totalAutoResolved,
+    });
+
+    const refreshed = this.getActiveLearningQueue();
+    return { result, gaps: refreshed.gaps, state: refreshed.state };
   }
 
   // --- Autonomous Learning Cycle & Controlled Scheduler ---

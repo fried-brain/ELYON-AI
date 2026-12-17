@@ -13,11 +13,13 @@ import {
   Menu,
   MessageCircle,
   MessageSquare,
+  Moon,
   Network,
   Play,
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Target,
   Users,
   X,
@@ -95,6 +97,8 @@ interface LayoutProps {
   snapshot: SystemSnapshot | null;
   runningCycle: boolean;
   onRunCycle: () => void;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
   children: React.ReactNode;
 }
 
@@ -104,6 +108,8 @@ export function Layout({
   snapshot,
   runningCycle,
   onRunCycle,
+  theme,
+  onToggleTheme,
   children,
 }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -114,18 +120,18 @@ export function Layout({
   };
 
   return (
-    <div className="min-h-screen bg-[#090C12] text-slate-100 flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#090C12] text-slate-900 dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 border-r border-slate-800/90 bg-[#0C1018]">
-        <div className="h-14 px-5 flex items-center justify-between border-b border-slate-800/90">
+      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 border-r border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0C1018]">
+        <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/90">
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
-            className="font-display text-lg font-bold tracking-tight text-slate-50 hover:text-sky-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
+            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 hover:text-sky-600 dark:hover:text-sky-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
           >
             ELYON
           </button>
-          <span className="font-mono text-xs text-slate-400 tabular-nums">
+          <span className="font-mono text-xs text-slate-600 dark:text-slate-400 tabular-nums">
             {snapshot ? snapshot.currentStage.code : 'STAGE 0'}
           </span>
         </div>
@@ -146,11 +152,15 @@ export function Layout({
                         aria-current={active ? 'page' : undefined}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap ${
                           active
-                            ? 'bg-sky-500/12 text-sky-300 font-medium'
-                            : 'text-slate-300 hover:bg-slate-800/60 hover:text-slate-100'
+                            ? 'bg-sky-50 dark:bg-sky-500/12 text-sky-700 dark:text-sky-300 font-medium'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
                         }`}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-sky-400' : 'text-slate-500'}`} />
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500'
+                          }`}
+                        />
                         <span className="truncate">{item.label}</span>
                       </button>
                     </li>
@@ -161,14 +171,16 @@ export function Layout({
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-800/90 text-xs text-slate-400 space-y-1">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800/90 text-xs text-slate-600 dark:text-slate-400 space-y-1">
           <div className="flex items-center justify-between">
             <span>Creator</span>
-            <span className="text-slate-200 font-medium">{snapshot?.identity.creator ?? 'Aman Verma'}</span>
+            <span className="text-slate-900 dark:text-slate-200 font-medium">
+              {snapshot?.identity.creator ?? 'Aman Verma'}
+            </span>
           </div>
           <div className="flex items-center justify-between">
             <span>External API Keys</span>
-            <span className="font-mono text-emerald-400">0 (Local)</span>
+            <span className="font-mono text-emerald-700 dark:text-emerald-400">0 (Local)</span>
           </div>
         </div>
       </aside>
@@ -177,18 +189,20 @@ export function Layout({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/70"
+            className="fixed inset-0 bg-slate-950/60 dark:bg-black/70"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#0C1018] border-r border-slate-800 flex flex-col">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-800">
-              <span className="font-display text-lg font-bold tracking-tight text-slate-50">ELYON</span>
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-white dark:bg-[#0C1018] border-r border-slate-200 dark:border-slate-800 flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+              <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                ELYON
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 text-slate-400 hover:text-slate-100 rounded-md"
+                className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-md"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -209,8 +223,8 @@ export function Layout({
                             aria-current={active ? 'page' : undefined}
                             className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-md transition-colors text-left ${
                               active
-                                ? 'bg-sky-500/15 text-sky-300 font-medium'
-                                : 'text-slate-300 hover:bg-slate-800/60 hover:text-slate-100'
+                                ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-medium'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
                             }`}
                           >
                             <Icon className="w-4 h-4 shrink-0" />
@@ -229,22 +243,22 @@ export function Layout({
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 px-4 lg:px-8 border-b border-slate-800/90 bg-[#090C12] flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 px-4 lg:px-8 border-b border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#090C12] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-1 text-slate-300 hover:text-white rounded-md"
+              className="lg:hidden p-2 -ml-1 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-md"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <h1 className="font-display text-base lg:text-lg font-semibold text-slate-100 truncate">
+            <h1 className="font-display text-base lg:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">
               {VIEW_LABELS[activeView]}
             </h1>
           </div>
 
-          <div className="hidden md:flex items-center gap-4 text-xs text-slate-400 font-mono tabular-nums whitespace-nowrap">
+          <div className="hidden md:flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
             <span>
               {snapshot ? `${snapshot.currentStage.code} · ${snapshot.currentStage.name}` : 'Initializing'}
             </span>
@@ -253,18 +267,44 @@ export function Layout({
             <span aria-hidden="true">·</span>
             <span>
               Scheduler:{' '}
-              <span className={snapshot?.scheduler.status === 'RUNNING' ? 'text-sky-400' : 'text-slate-300'}>
+              <span
+                className={
+                  snapshot?.scheduler.status === 'RUNNING'
+                    ? 'text-sky-700 dark:text-sky-400'
+                    : 'text-slate-800 dark:text-slate-300'
+                }
+              >
                 {snapshot?.scheduler.status ?? 'IDLE'}
               </span>
             </span>
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0F141E] text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-sky-700" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={onRunCycle}
               disabled={runningCycle}
-              className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs font-medium rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
             >
               <Play className="w-3.5 h-3.5" />
               <span className="sm:hidden">{runningCycle ? 'Running...' : 'Run Cycle'}</span>

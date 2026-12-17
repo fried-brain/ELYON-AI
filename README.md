@@ -15,7 +15,7 @@
 
 <br />
 
-`Zero External API Keys` &nbsp;·&nbsp; `SQLite + FTS5 Persistence` &nbsp;·&nbsp; `6-Layer Memory & Knowledge Graph` &nbsp;·&nbsp; `Isolated VM Skill Sandbox` &nbsp;·&nbsp; `Local Computer Vision`
+`Zero External API Keys` &nbsp;·&nbsp; `SQLite + FTS5 Persistence` &nbsp;·&nbsp; `Multi-Thread Chat & Quick-Chat` &nbsp;·&nbsp; `Active Learning Uncertainty Queue` &nbsp;·&nbsp; `Isolated VM Skill Sandbox` &nbsp;·&nbsp; `Dark & Light Mode`
 
 </div>
 
@@ -72,33 +72,42 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
 
 ---
 
-## Complete Feature Suite (14 Laboratory Modules)
+## Complete Feature Suite (15 Laboratory Modules)
 
-### 1. Laboratory Dashboard
+### 1. Laboratory Dashboard & Adaptive Theme System
 - Displays ELYON's identity, active developmental stage, initial learning objective, and real-time KPI telemetry (`Knowledge Records`, `Knowledge Graph`, `Vocabulary`, `Skills Mastered`, `Experiments`, `Evaluation Accuracy`, `Reinforcement Score`).
 - Tracks all 6 developmental stages with live progress counters, an SVG Knowledge & Vocabulary growth curve, recent semantic memory discoveries, and coverage across all **15 Core Subject Exploration Priorities**.
+- **Dark & Light Mode**: Instant top-bar toggle switching between **Obsidian Dark** (default) and **Clinical Light** across all 15 laboratory views, charts, Knowledge Graph SVGs, and drawers—persisted cleanly in `localStorage` with zero theme flash on load.
 
-### 2. Consciousness Interface
-- Grounded Creator (`Aman Verma`) ↔ `ELYON` dialogue backed exclusively by SQLite semantic memory and local TF-IDF cosine retrieval.
-- Displays visible epistemic classification markers (`KNOWN`, `VERIFIED`, `LEARNED`, `INFERRED`, `UNVERIFIED`, `UNKNOWN`), confidence scores, external source citations, and an expandable **"How ELYON derived this"** provenance trace.
-- Supports natural queries plus direct laboratory commands:
-  - `research <topic>` — Triggers live public web research and cross-source verification.
-  - `teach: <Concept> = <explanation>` — Records Creator-taught knowledge as `LEARNED` and forms graph relations.
-  - `run skill <name> <json>` — Executes an approved procedural skill inside the isolated VM sandbox.
-- Honestly admits `UNKNOWN` when memory lacks sufficient evidence, automatically logging a curiosity question and queuing the topic for research.
+### 2. Chat with ELYON & Quick-Chat Drawer
+- **Dedicated Chat Workspace + Global Quick-Chat Drawer**: Converse with ELYON either in the full multi-thread Chat view or from a floating Quick-Chat drawer accessible on any laboratory screen.
+- **Persistent SQLite Threads**: Create, switch, rename, and delete multiple saved conversation threads with active topic tracking for natural multi-turn follow-ups (e.g., *"Tell me more about it"*).
+- **Natural Conversation & Live Slash Commands**: Handles greetings, appreciation, farewells, capability summaries, recent-learning recaps, and an interactive `/` command palette with keyboard navigation:
+  - `/research <topic>` — Run live public research and cross-source verification.
+  - `/teach <Concept> = <explanation>` — Teach ELYON directly into Semantic Memory and the Knowledge Graph.
+  - `/memory <query>` — Query local SQLite semantic memory without web calls.
+  - `/skill <name> <json>` — Execute an approved procedural skill in the isolated VM sandbox.
+  - `/stage` & `/help` — Inspect developmental milestones or view command usage.
+- **Clean Replies with Auto-Research**: When **Auto-Research** is enabled, ELYON automatically investigates unfamiliar questions from public sources, learns verified records, graph edges, and vocabulary into SQLite, and responds in clean natural prose (free of internal memory-miss preambles or inline `[Wikipedia (...)]` tags) alongside structured **Sources**, **Next** follow-up prompts, and a collapsible **"How ELYON derived this"** provenance trace.
 
-### 3. Learning Center
-- **Autonomous Learning Scheduler**: Start, Pause, Resume, and Stop controls with explicit Creator-configured **Learning Budget** (max cycles), **Max Research Depth**, and **Max Task Duration**.
-- **Curiosity & Active Learning Queue**: Lists autonomous questions generated from knowledge gaps with rationale, missing knowledge, priority score, and one-click investigation.
+### 3. Consciousness Interface
+- Direct Creator (`Aman Verma`) ↔ `ELYON` laboratory console backed by SQLite semantic memory and local TF-IDF cosine retrieval.
+- Displays visible epistemic classification markers (`KNOWN`, `VERIFIED`, `LEARNED`, `INFERRED`, `UNVERIFIED`, `UNKNOWN`), confidence scores, external source citations, and an expandable provenance trace.
+- Supports natural questions plus legacy direct commands (`research <topic>`, `teach: <Concept> = <explanation>`, `run skill <name> <json>`).
+
+### 4. Learning Center
+- **Active Learning Prioritization Queue (Compact View)**: Live preview of ELYON's top ranked knowledge gaps with uncertainty scores, automatic background resolution status, and one-click scanning.
+- **Autonomous Learning Scheduler**: Start, Pause, Resume, and Stop controls with explicit Creator-configured **Learning Budget** (max cycles), **Max Research Depth**, and **Max Task Duration**, rotating intelligently across canonical subject seeds without looping on blocked topics.
+- **Curiosity & Active Learning Queue**: Lists autonomous questions generated from knowledge gaps (filtered against stopword/generic noise) with rationale, priority score, and one-click investigation.
 - **Observational Text Ingestion**: Parses local notes and passages into semantic records, graph triples, and vocabulary terms.
 - **Multilingual Vocabulary Database**: Tracks `Word → Meaning → Context → Examples → Sources → Frequency → Confidence` with native **English** and **Hindi (Devanagari)** tokenization and language detection.
 
-### 4. Knowledge Graph (`M6`)
-- Interactive concentric-ring SVG graph renderer with concept search, clickable node selection, and clean non-overlapping edge relation labels (`is_a`, `contains`, `causes`, `depends_on`, `part_of`, `belongs_to_domain`, `associated_with`).
+### 5. Knowledge Graph (`M6`)
+- Interactive concentric-ring SVG graph renderer (dual-themed for Dark & Light Mode) with concept search, clickable node selection, and clean non-overlapping edge relation labels (`is_a`, `contains`, `causes`, `depends_on`, `part_of`, `belongs_to_domain`, `associated_with`).
 - Side **Concept Inspector** showing record ID, epistemic status, verification state, source URL, acquisition timestamp, contradictions, and clickable connected relationships.
 - Direct **Link Concepts** panel to persist custom weighted subject–predicate–object triples into SQLite.
 
-### 5. Memory Explorer (6-Layer SQLite Architecture)
+### 6. Memory Explorer (6-Layer SQLite Architecture)
 - Full inspection across all 6 memory layers with live record counts:
   - **M1 — Working Memory**: Active learning objectives, current knowledge gaps, and intermediate task state.
   - **M2 — Episodic Memory**: Chronological log of boot diagnostics, public research runs, experiments, and agent missions.
@@ -108,16 +117,17 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
   - **M6 — Knowledge Graph**: Filterable tabular index of all relationship triples and reinforcement weights.
 - One-click **Memory Consolidation** pass synthesizing episodic and semantic records into metacognitive summaries.
 
-### 6. Internet Research Subsystem (Zero API Keys)
-- Acquires public knowledge strictly from free, accessible resources without commercial search keys or scraping services:
-  - **Wikipedia** (OpenSearch + REST Summary API)
+### 7. Internet Research & Active Learning Queue (Zero API Keys)
+- **Active Learning Prioritization Queue**: Continuously scores semantic memory, the Knowledge Graph, open curiosity questions, and unexplored core domains (`0–100%` uncertainty) across six gap signals (`CONTRADICTION`, `LOW_CONFIDENCE`, `UNCORROBORATED`, `SPARSE_GRAPH`, `OPEN_CURIOSITY`, `UNEXPLORED_DOMAIN`), automatically queues top gaps into SQLite, and immediately researches the #1 highest-uncertainty gap in the background (with single-flight locking, live progress indicator, and toggleable auto-research).
+- **Zero-API-Key Public Sources**:
+  - **Wikipedia** (MediaWiki full-text search, OpenSearch, and REST Summary API with compound-topic fallback)
   - **Wikidata** (Structured Entity API for independent corroboration)
-  - **OpenAlex** (Public scholarly literature & citation metadata)
+  - **OpenAlex** (Public scholarly literature with full inverted-index abstract reconstruction)
   - **Direct Public URLs** via a deterministic local HTML-to-plain-text parser that strips `<script>`, `<style>`, and markup safely while extracting outbound citations.
 - Automatically cross-checks sources to upgrade corroborated records to `VERIFIED` or flag polarity/date conflicts as `CONFLICTED` / `UNVERIFIED`.
-- Honestly records `BLOCKED_ROBOTS`, `BLOCKED_POLICY`, `HTTP_ERROR`, and `NETWORK_ERROR` limitations rather than simulating access.
+- Enforces polite per-host HTTP 429 `Retry-After` exponential cooldowns with transparent live cooldown banners and honest recording of `BLOCKED_ROBOTS`, `BLOCKED_POLICY`, `HTTP_ERROR`, and `NETWORK_ERROR` limitations.
 
-### 7. Visual Learning & Local Computer Vision
+### 8. Visual Learning & Local Computer Vision
 - Pure TypeScript RGBA pixel-analysis pipeline running locally in-browser with dual side-by-side canvases (**Input Pixel Buffer** + live **Sobel Gradient Edge Map**).
 - Supports uploading local images plus three built-in calibration patterns (`Radial Orbital Diagram`, `Rectilinear Block Matrix`, `Chromatic Spectrum`).
 - Directly measures dominant colors (quantized RGB clustering + perceptual naming), mean brightness, luminance contrast, Sobel edge density, Shannon entropy, connected foreground regions, and rectilinear vs. curved geometry estimates.
@@ -126,22 +136,22 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
   2. **Contextual Inferences**
   3. **Model-Identified Objects & Unknown Content** (explicitly disclosing that no pretrained neural object detector is attached, with an extensible adapter slot).
 
-### 8. Skill Laboratory
+### 9. Skill Laboratory
 - **Autonomous Skill Synthesis**: Starter blueprints (`Statistical Distribution Analyzer`, `Prime Factorization Engine`, `Lexical Density & Text Analyzer`) plus a custom JavaScript skill author.
 - **Sandboxed Execution (`node:vm`)**: Static security validator blocks `process`, `require`, `import`, `eval`, `Function`, `globalThis`, `fetch`, `fs`, prototype manipulation, and infinite loops; executes pure `function execute(input)` code inside an isolated VM context (`codeGeneration: { strings: false, wasm: false }`) with a strict 300ms CPU timeout.
 - **Versioning, Testing & Approval**: Automated test-case runner with per-case pass/fail timing, Creator approval gate required before marking a skill `MASTERED`, and full version history with one-click rollback.
 
-### 9. Agent Laboratory
+### 10. Agent Laboratory
 - Internal **Multi-Agent Orchestration Framework** with bounded specialist allocation (maximum 5 agents per task; simple tasks execute directly without unnecessary agent spawning):
   - `COORDINATOR` · `RESEARCHER` · `SCIENCE_ANALYST` · `VERIFICATION_AGENT` · `SYNTHESIS_AGENT` · `CRITIC`
 - Displays structured inter-agent messages, per-agent objectives and confidence scores, detected source conflicts, aggregated synthesis, reward score, and clean termination telemetry.
 
-### 10. Self-Improvement Engine
+### 11. Self-Improvement Engine
 - Follows the controlled lifecycle: `OBSERVE → IDENTIFY → PROPOSE → IMPLEMENT → TEST → BENCHMARK → APPROVE → DEPLOY`.
 - Runs genuine local timing benchmarks (e.g., naive linear scans vs. pre-indexed inverted token sets) across ELYON's live SQLite corpus, measuring real baseline vs. candidate milliseconds and speedup factors.
 - Requires explicit Creator approval to deploy and supports instant version rollback while locking all security invariants.
 
-### 11. Experiments
+### 12. Experiments
 - Hypothesis-driven experimental learning across five deterministic local simulations:
   1. **Orbital Inverse-Square Law** (`v = sqrt(M/r)`)
   2. **Logistic Population Carrying Capacity**
@@ -150,7 +160,7 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
   5. **Prime Number Theorem Density Check** (Sieve of Eratosthenes vs. `N / ln(N)`)
 - Plots predicted vs. empirical observation curves in SVG, computes error margins, updates reinforcement scores, and writes empirical conclusions back into Semantic Memory and the Knowledge Graph.
 
-### 12. Evaluation Center
+### 13. Evaluation Center
 - Dynamic **Unseen Capability Assessment Engine** testing:
   - Recall & Source Provenance (fails honestly at Stage 0 when zero external facts are learned)
   - Unseen Logical & Arithmetic Reasoning
@@ -160,10 +170,10 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
   - Procedural Skill Transfer
 - Persists historical assessments to Metacognitive Memory with category breakdowns and item-level pass/fail transparency.
 
-### 13. Development History
+### 14. Development History
 - Preserves the immutable **10-Step First Boot Sequence** diagnostic record, the chronological **Episodic Learning Timeline**, and the **Security & Execution Audit Log**.
 
-### 14. Settings & Governance
+### 15. Settings & Governance
 - **Creator Profile (`Aman Verma`)**: Manage Creator notes and assigned learning objectives separately from empirical facts.
 - **Security Boundaries**: Configure sandbox CPU timeout (100–800ms), max agents per task (1–5), and skill approval gates while keeping core safety policies permanently locked.
 - **SQLite Backup, Restore & Lifecycle Reset**: Export full JSON memory snapshots, restore validated backups transactionally, or perform Creator-confirmed re-initialization back to Stage 0 (Birth).
@@ -213,24 +223,27 @@ ELYON persists all cognitive state locally inside `data/elyon.sqlite` (`node:sql
 │   └── engine.ts                  # Cognitive dialogue, scheduler, multi-agent orchestrator, eval & self-improvement
 ├── src/
 │   ├── core/
-│   │   ├── types.ts               # Shared domain interfaces & Core Subject Priorities
+│   │   ├── types.ts               # Shared domain interfaces, chat models & active learning types
 │   │   ├── nlp.ts                 # Local tokenizer (English + Hindi), n-grams, TF-IDF, triples, contradiction detector
+│   │   ├── chatRouter.ts          # Slash command parser, conversational intent router & clean reply prose sanitizer
+│   │   ├── activeLearning.ts      # Multi-factor uncertainty gap scorer & actionable gap selector
+│   │   ├── researchHelpers.ts     # Topic quality filter, OpenAlex abstract reconstructor, 429 backoff & seed topics
 │   │   ├── developmental.ts       # Stage 0–5 milestone evaluator, reinforcement deltas, curiosity generator
 │   │   ├── security.ts            # SSRF validator, robots.txt parser, safe HTML parser, skill static analyzer
 │   │   ├── vision.ts              # Pure-TS RGBA pixel analysis, color naming, Sobel edges, segmentation
 │   │   ├── experiments.ts         # 5 deterministic safe computational simulations
-│   │   └── *.test.ts              # Node built-in unit test suites (14 deterministic tests)
-│   ├── components/                # 14 modular laboratory views + Layout + EpistemicLabel
+│   │   └── *.test.ts              # Node built-in unit test suites (30 deterministic tests)
+│   ├── components/                # 15 laboratory views + QuickChatDrawer, ChatComposer, ChatMessageList & ActiveLearningQueuePanel
 │   ├── api.ts                     # Typed frontend client for /api/*
-│   ├── App.tsx                    # Root laboratory workspace shell
-│   └── index.css                  # Obsidian scientific laboratory tokens & typography
+│   ├── App.tsx                    # Root laboratory workspace shell + Dark/Light theme controller
+│   └── index.css                  # Obsidian Dark & Clinical Light dual-theme tokens & typography
 ├── docs/
 │   ├── architecture.svg           # Vector system architecture schematic
 │   ├── developmental-lifecycle.svg# Stage 0–5 milestone progression graphic
 │   └── memory-layers.svg          # 6-layer SQLite memory & epistemic legend diagram
 ├── data/
 │   └── elyon.sqlite               # Persistent local SQLite WAL database (auto-created on first boot)
-├── index.html                     # Entry HTML with synced metadata & Google Fonts
+├── index.html                     # Entry HTML with FOUC-free theme boot script & synced metadata
 ├── README.md                      # Project documentation & laboratory guide
 └── package.json                   # Scripts & minimal open-source dependencies
 ```
@@ -242,7 +255,10 @@ ELYON persists all cognitive state locally inside `data/elyon.sqlite` (`node:sql
 | Endpoint | Method | Purpose |
 | :--- | :---: | :--- |
 | `/api/snapshot` | `GET` | Full live developmental snapshot, stage progress, KPIs, and core subjects |
-| `/api/chat` | `GET` / `POST` | Retrieve dialogue history / send message or command to ELYON |
+| `/api/chat` | `GET` / `POST` | Retrieve primary dialogue history / send direct message or command to ELYON |
+| `/api/chat/sessions` | `GET` / `POST` | List saved SQLite chat threads or create a new conversation thread |
+| `/api/chat/sessions/:id` | `PATCH` / `DELETE` | Rename or delete a persisted chat thread |
+| `/api/chat/sessions/:id/messages` | `GET` / `POST` | Load thread messages or send a multi-turn message / slash command with optional Auto-Research |
 | `/api/knowledge` | `GET` | List semantic records or execute SQLite FTS5 BM25 search (`?q=...`) |
 | `/api/knowledge/ingest` | `POST` | Ingest local text or direct Creator teaching into memory & graph |
 | `/api/knowledge/:id` | `PATCH` | Revise summary, confidence, or verification status |
@@ -252,9 +268,13 @@ ELYON persists all cognitive state locally inside `data/elyon.sqlite` (`node:sql
 | `/api/memory/consolidate` | `POST` | Run episodic-to-metacognitive memory consolidation pass |
 | `/api/vocabulary` | `GET` / `POST` | Search or add English/Hindi vocabulary records |
 | `/api/curiosity` | `GET` / `POST` | List or queue curiosity questions |
-| `/api/research` | `GET` | View Research Queue and retrieved public source verification log |
+| `/api/research` | `GET` | View Research Queue, active host cooldowns, and public source verification log |
 | `/api/research/queue` | `POST` | Enqueue a topic or public URL for investigation |
 | `/api/research/run` | `POST` | Execute live zero-API-key public research & HTML parsing |
+| `/api/learning/active-queue` | `GET` | Retrieve ranked uncertainty knowledge gaps & live background research status |
+| `/api/learning/active-queue/scan` | `POST` | Re-score semantic memory gaps, auto-queue top gaps, and trigger background research |
+| `/api/learning/active-queue/config` | `PATCH` | Toggle automatic background research for highest-uncertainty knowledge gaps |
+| `/api/learning/active-queue/research` | `POST` | Immediately research and resolve a specific prioritized knowledge gap |
 | `/api/learning/cycle` | `POST` | Execute a single autonomous active-learning cycle |
 | `/api/learning/scheduler` | `POST` | Control autonomous scheduler (`START`, `PAUSE`, `RESUME`, `STOP`) |
 | `/api/visual` | `GET` / `POST` | List or persist local computer vision feature observations |
@@ -285,7 +305,7 @@ npm install
 # Run the full-stack ELYON Laboratory (Express + SQLite + Vite on port 3000)
 npm run dev
 
-# Run all 14 core pure-logic & security unit tests
+# Run all 30 core pure-logic, active-learning, chat-router & security unit tests
 npm test
 
 # Type-check with TypeScript
