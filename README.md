@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="./src/assets/images/elyon_lab_banner_1797525563164.jpg" alt="Project ELYON — Autonomous Developmental Artificial Intelligence Laboratory" width="100%" />
+
+<br /><br />
+
 # ELYON
 ### Autonomous Developmental Artificial Intelligence Laboratory — v1.0
 
@@ -7,9 +11,23 @@
 
 <br />
 
+**[Launch Live Laboratory ↗](https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app)** &nbsp;·&nbsp; [System Architecture](#system-architecture) &nbsp;·&nbsp; [Developmental Stages](#developmental-life-cycle-stages-0--5) &nbsp;·&nbsp; [Memory Architecture](#6-layer-persistent-memory-architecture) &nbsp;·&nbsp; [API Reference](#backend-rest-api-reference)
+
+<br />
+
 `Zero External API Keys` &nbsp;·&nbsp; `SQLite + FTS5 Persistence` &nbsp;·&nbsp; `6-Layer Memory & Knowledge Graph` &nbsp;·&nbsp; `Isolated VM Skill Sandbox` &nbsp;·&nbsp; `Local Computer Vision`
 
 </div>
+
+---
+
+## Live Deployment
+
+Explore the running **Project ELYON** laboratory directly in your browser:
+
+| Environment | URL |
+| :--- | :--- |
+| **Published Live App** | [https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app](https://ais-pre-pu2bux6p4hrrtqg77giezn-44949539893.asia-east1.run.app) |
 
 ---
 
@@ -29,36 +47,19 @@ Conventional assistants begin with static pretrained knowledge and simulate cert
 
 ## System Architecture
 
-```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                     React 19 + TypeScript Laboratory UI                      │
-│  14 Laboratory Views · SVG Knowledge Graph · Sobel CV Canvas · FTS5 Search   │
-└─────────────────────────────────────┬────────────────────────────────────────┘
-                                      │ REST / JSON (/api/*)
-┌─────────────────────────────────────▼────────────────────────────────────────┐
-│                       Express + TypeScript Server (Port 3000)                │
-├──────────────────┬──────────────────┬───────────────────┬────────────────────┤
-│  Cognitive &     │  Public Web      │  Isolated Skill   │  Multi-Agent &     │
-│  Learning Engine │  Research Engine │  VM Sandbox       │  Experiments       │
-│  - Local NLP     │  - Wikipedia     │  - Static Guard   │  - Bounded (≤5)    │
-│  - TF-IDF BM25   │  - Wikidata      │  - node:vm 300ms  │  - 5 Safe Sims     │
-│  - Curiosity Gen │  - OpenAlex      │  - Auto Test Suite│  - Unseen Exams    │
-│  - Scheduler     │  - HTML Parser   │  - Version/Revert │  - Benchmarks      │
-└────────┬─────────┴────────┬─────────┴─────────┬─────────┴─────────┬──────────┘
-         └──────────────────┴───────────────────┴───────────────────┘
-                                      │ Prepared Statements + WAL Mode
-┌─────────────────────────────────────▼────────────────────────────────────────┐
-│                     SQLite Persistent Storage (data/elyon.sqlite)            │
-│  M1 Working · M2 Episodic · M3 Semantic (FTS5) · M4 Procedural               │
-│  M5 Metacognitive · M6 Knowledge Graph · Vocabulary (FTS5) · Audit Logs      │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="./docs/architecture.svg" alt="ELYON System Architecture" width="100%" />
+</p>
 
 ---
 
 ## Developmental Life Cycle (Stages 0 – 5)
 
 Advancement is evaluated dynamically from live SQLite records—never simulated clocks or artificial age counters.
+
+<p align="center">
+  <img src="./docs/developmental-lifecycle.svg" alt="ELYON Developmental Life Cycle Stages 0 to 5" width="100%" />
+</p>
 
 | Stage | Name | Core Objective | Measurable Unlock Criteria |
 | :---: | :--- | :--- | :--- |
@@ -169,7 +170,15 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
 
 ---
 
-## Epistemic Classification System
+## 6-Layer Persistent Memory Architecture
+
+ELYON persists all cognitive state locally inside `data/elyon.sqlite` (`node:sqlite` in WAL mode with FTS5 full-text search) across six distinct memory layers, attaching explicit epistemic provenance to every acquired fact.
+
+<p align="center">
+  <img src="./docs/memory-layers.svg" alt="ELYON 6-Layer SQLite Memory Architecture and Epistemic Provenance" width="100%" />
+</p>
+
+### Epistemic Classification System
 
 | Marker | Status | Meaning |
 | :--- | :--- | :--- |
@@ -215,9 +224,14 @@ Advancement is evaluated dynamically from live SQLite records—never simulated 
 │   ├── api.ts                     # Typed frontend client for /api/*
 │   ├── App.tsx                    # Root laboratory workspace shell
 │   └── index.css                  # Obsidian scientific laboratory tokens & typography
+├── docs/
+│   ├── architecture.svg           # Vector system architecture schematic
+│   ├── developmental-lifecycle.svg# Stage 0–5 milestone progression graphic
+│   └── memory-layers.svg          # 6-layer SQLite memory & epistemic legend diagram
 ├── data/
 │   └── elyon.sqlite               # Persistent local SQLite WAL database (auto-created on first boot)
 ├── index.html                     # Entry HTML with synced metadata & Google Fonts
+├── README.md                      # Project documentation & laboratory guide
 └── package.json                   # Scripts & minimal open-source dependencies
 ```
 

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 450" width="1100" height="450" role="img" aria-label="ELYON System Architecture">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090C12"/>
+      <stop offset="100%" stop-color="#0D1320"/>
+    </linearGradient>
+    <linearGradient id="cyanLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131B2B"/>
+      <stop offset="100%" stop-color="#0E1420"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1100" height="450" rx="14" fill="url(#bgGrad)"/>
+  <rect x="0.5" y="0.5" width="1099" height="449" rx="13.5" fill="none" stroke="#1E293B" stroke-width="1"/>
+
+  <!-- Subtle blueprint grid dots -->
+  <g fill="#1E293B" opacity="0.55">
+    <circle cx="40" cy="40" r="1"/><circle cx="100" cy="40" r="1"/><circle cx="160" cy="40" r="1"/><circle cx="220" cy="40" r="1"/><circle cx="280" cy="40" r="1"/><circle cx="340" cy="40" r="1"/><circle cx="400" cy="40" r="1"/><circle cx="460" cy="40" r="1"/><circle cx="520" cy="40" r="1"/><circle cx="580" cy="40" r="1"/><circle cx="640" cy="40" r="1"/><circle cx="700" cy="40" r="1"/><circle cx="760" cy="40" r="1"/><circle cx="820" cy="40" r="1"/><circle cx="880" cy="40" r="1"/><circle cx="940" cy="40" r="1"/><circle cx="1000" cy="40" r="1"/><circle cx="1060" cy="40" r="1"/>
+  </g>
+
+  <!-- Header -->
+  <text x="36" y="38" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="2">SYSTEM ARCHITECTURE</text>
+  <text x="36" y="60" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700">Project ELYON — Local Autonomous Developmental Stack</text>
+  <rect x="860" y="26" width="204" height="28" rx="6" fill="#0F172A" stroke="#1E293B"/>
+  <circle cx="876" cy="40" r="4" fill="#10B981"/>
+  <text x="888" y="44" fill="#CBD5E1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">ZERO EXTERNAL API KEYS</text>
+  <line x1="36" y1="74" x2="1064" y2="74" stroke="url(#cyanLine)" stroke-width="1"/>
+
+  <!-- TIER 1: Frontend Laboratory UI -->
+  <rect x="36" y="92" width="1028" height="68" rx="10" fill="url(#cardGrad)" stroke="#25364F" stroke-width="1.2"/>
+  <rect x="36" y="92" width="5" height="68" rx="2.5" fill="#38BDF8"/>
+  <text x="56" y="114" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">TIER 01 · CLIENT LABORATORY UI</text>
+  <text x="56" y="136" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600">React 19 + TypeScript + Tailwind CSS (14 Modules)</text>
+  <text x="56" y="152" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5">Dashboard · Consciousness · Interactive SVG Knowledge Graph · 6-Layer Memory Explorer · Sobel CV Canvas · Skill &amp; Agent Labs</text>
+  <rect x="928" y="110" width="120" height="32" rx="6" fill="#090C12" stroke="#1E293B"/>
+  <text x="988" y="130" text-anchor="middle" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Vite SPA</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="550" y1="160" x2="550" y2="184" stroke="#38BDF8" stroke-width="1.5" marker-end="url(#arrowCyan)"/>
+  <text x="564" y="176" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">HTTP / JSON · /api/*</text>
+
+  <!-- TIER 2: Express Server & Orchestration -->
+  <rect x="36" y="186" width="1028" height="58" rx="10" fill="url(#cardGrad)" stroke="#25364F" stroke-width="1.2"/>
+  <rect x="36" y="186" width="5" height="58" rx="2.5" fill="#818CF8"/>
+  <text x="56" y="207" fill="#A5B4FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">TIER 02 · SERVER RUNTIME &amp; ORCHESTRATOR</text>
+  <text x="56" y="229" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14.5" font-weight="600">Node 22 + Express 4 API Server (Port 3000) · Developmental Scheduler · First Boot Sequence</text>
+  <rect x="928" y="199" width="120" height="32" rx="6" fill="#090C12" stroke="#1E293B"/>
+  <text x="988" y="219" text-anchor="middle" fill="#A5B4FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">server.ts</text>
+
+  <!-- Connectors 2 -> 3 (4 branches) -->
+  <line x1="158" y1="244" x2="158" y2="268" stroke="#38BDF8" stroke-width="1.3" marker-end="url(#arrowCyan)"/>
+  <line x1="419" y1="244" x2="419" y2="268" stroke="#38BDF8" stroke-width="1.3" marker-end="url(#arrowCyan)"/>
+  <line x1="681" y1="244" x2="681" y2="268" stroke="#38BDF8" stroke-width="1.3" marker-end="url(#arrowCyan)"/>
+  <line x1="942" y1="244" x2="942" y2="268" stroke="#38BDF8" stroke-width="1.3" marker-end="url(#arrowCyan)"/>
+
+  <!-- TIER 3: 4 Core Local Engines -->
+  <!-- Engine 1 -->
+  <rect x="36" y="270" width="244" height="82" rx="9" fill="url(#cardGrad)" stroke="#1E3A5F" stroke-width="1.2"/>
+  <text x="52" y="292" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1">COGNITIVE &amp; NLP</text>
+  <text x="52" y="311" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">Local Linguistic Engine</text>
+  <text x="52" y="328" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Triplet extraction, POS tagging,</text>
+  <text x="52" y="342" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">contradictions &amp; epistemic labels</text>
+
+  <!-- Engine 2 -->
+  <rect x="297" y="270" width="244" height="82" rx="9" fill="url(#cardGrad)" stroke="#14532D" stroke-width="1.2"/>
+  <text x="313" y="292" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1">PUBLIC RESEARCHER</text>
+  <text x="313" y="311" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">Open Web Ingestion</text>
+  <text x="313" y="328" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Wikipedia, Wikidata, OpenAlex &amp;</text>
+  <text x="313" y="342" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">HTML + SSRF/DNS/robots.txt guard</text>
+
+  <!-- Engine 3 -->
+  <rect x="559" y="270" width="244" height="82" rx="9" fill="url(#cardGrad)" stroke="#4C1D95" stroke-width="1.2"/>
+  <text x="575" y="292" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1">SKILL SANDBOX</text>
+  <text x="575" y="311" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">Isolated node:vm Runtime</text>
+  <text x="575" y="328" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">Null-proto context, AST blocklist,</text>
+  <text x="575" y="342" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">300ms cap &amp; live test-case verifier</text>
+
+  <!-- Engine 4 -->
+  <rect x="820" y="270" width="244" height="82" rx="9" fill="url(#cardGrad)" stroke="#78350F" stroke-width="1.2"/>
+  <text x="836" y="292" fill="#F59E0B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1">SCIENCE &amp; AGENTS</text>
+  <text x="836" y="311" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">Experiments &amp; Delegation</text>
+  <text x="836" y="328" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">5 deterministic labs, bounded</text>
+  <text x="836" y="342" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11">agents, evals &amp; self-improvement</text>
+
+  <!-- Connectors 3 -> 4 -->
+  <line x1="158" y1="352" x2="158" y2="374" stroke="#10B981" stroke-width="1.3" marker-end="url(#arrowEmerald)"/>
+  <line x1="419" y1="352" x2="419" y2="374" stroke="#10B981" stroke-width="1.3" marker-end="url(#arrowEmerald)"/>
+  <line x1="681" y1="352" x2="681" y2="374" stroke="#10B981" stroke-width="1.3" marker-end="url(#arrowEmerald)"/>
+  <line x1="942" y1="352" x2="942" y2="374" stroke="#10B981" stroke-width="1.3" marker-end="url(#arrowEmerald)"/>
+
+  <!-- TIER 4: Persistent SQLite Storage -->
+  <rect x="36" y="376" width="1028" height="54" rx="10" fill="#0B131E" stroke="#10B981" stroke-opacity="0.55" stroke-width="1.2"/>
+  <rect x="36" y="376" width="5" height="54" rx="2.5" fill="#10B981"/>
+  <text x="56" y="398" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">TIER 04 · PERSISTENT COGNITIVE STORAGE (node:sqlite · WAL + FTS5)</text>
+  <text x="56" y="418" fill="#E2E8F0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12.5">data/elyon.sqlite  —  M1 Working · M2 Episodic · M3 Semantic FTS5 · M4 Procedural · M5 Metacognitive · M6 Knowledge Graph · Vocab · Audit</text>
+</svg>
